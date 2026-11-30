@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "docbuild-llms-eval"
+version = "0.1.0"
+description = "AI-Readiness Evaluator & MCP Testbed for openSUSE/SUSE docbuild llms.txt outputs"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+dependencies = [
+    "click>=8.1",
+    "jinja2>=3.1",
+    "justhtml>=3.17.1",
+    "pydantic>=2.10",
+    "pyyaml>=6.0",
+    "rich>=14.0",
+]
+
+[project.optional-dependencies]
+mcp = [
+    "fastmcp>=2.12",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.11",
+]
+
+[project.scripts]
+docbuild-eval = "docbuild_llms_eval.cli:main"
+docbuild-llms-mcp = "docbuild_llms_eval.mcp_server.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/docbuild_llms_eval"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
