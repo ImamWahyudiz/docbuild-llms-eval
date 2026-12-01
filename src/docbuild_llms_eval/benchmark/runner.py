@@ -74,7 +74,22 @@ def _matches_expected(candidate: str, expected: str) -> bool:
     exp = _normalize_doc_ref(expected)
     if not cand or not exp:
         return False
-    return cand == exp or cand.endswith(f"/{exp}") or exp.endswith(f"/{cand}")
+    return cand == exp or cand.endswith(f"/{exp}")
+
+
+def _resolve_llms_entry_for_store(entry_url: str, deliverable: str, store: DocsStore) -> str:
+    """Resolve an `llms.txt` entry URL relative to the `llms.txt` directory for `DocsStore`."""
+    raw_path = urlsplit(entry_url.strip()).path
+    if raw_path.startswith("/"):
+        return raw_path
+    if deliverable in {".", ""}:
+        if not (store.root / "llms.txt").is_file() and (store.root / "docs" / "llms.txt").is_file():
+            return f"docs/{raw_path}"
+        return raw_path
+    prefix = deliverable.strip("/")
+    if raw_path.startswith(f"{prefix}/"):
+        return raw_path
+    return f"{prefix}/{raw_path}"
 
 
 def compute_grade(score: float) -> str:
@@ -114,15 +129,18 @@ def evaluate_task(task: BenchmarkTask, store: DocsStore) -> TaskResult:
             best_entry_url = entry.url
 
     if best_entry_url is not None and _matches_expected(best_entry_url, task.expected_doc):
-        selected_doc = urlsplit(best_entry_url).path
+        selected_doc = _resolve_llms_entry_for_store(best_entry_url, deliverable, store)
         hops = 1
     else:
         # Hop 2: Fall back to MCP keyword search across Markdown files
         query = " ".join(sorted(q_tokens)) or task.question
         hits = store.search_docs(query, deliverable=task.deliverable, max_results=5)
-        if hits and _matches_expected(hits[0]["path"], task.expected_doc):
+        if hits:
             selected_doc = hits[0]["path"]
-            hops = 2
+            if _matches_expected(selected_doc, task.expected_doc):
+                hops = 2
+        elif best_entry_url is not None:
+            selected_doc = _resolve_llms_entry_for_store(best_entry_url, deliverable, store)
 
     located_within_2_hops = hops <= 2 and selected_doc is not None
     facts_found: list[str] = []
@@ -179,6 +197,13 @@ def run_benchmark(
         0.0,
         100.0 - (15.0 * audit_report.error_count) - (3.0 * audit_report.warning_count),
     )
+    if audit_report.index_result is not None:
+        if not audit_report.index_result.exists:
+            audit_score = min(audit_score, 40.0)
+        cov = audit_report.index_result.html_to_md_coverage
+        if cov is not None and cov < 100.0:
+            audit_score = max(0.0, audit_score - 0.3 * (100.0 - cov))
+
     composite_score = round((0.5 * audit_score) + (0.5 * nav_accuracy), 2)
     grade = compute_grade(composite_score)
 

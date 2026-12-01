@@ -110,14 +110,33 @@ def main() -> None:
     default=False,
     help="Fail with non-zero exit code on warnings as well as errors.",
 )
+@click.option(
+    "--only-md",
+    is_flag=True,
+    default=False,
+    help="Skip HTML <link rel='alternate'/'index'> checks (matches docbuild --only-md).",
+)
+@click.option(
+    "--exclude",
+    "exclude_patterns",
+    multiple=True,
+    help="Glob pattern(s) of HTML files to exclude from coverage checks.",
+)
 def audit(
     target_dir: Path,
     html_dir: Path | None,
     json_out: Path | None,
     strict: bool,
+    only_md: bool,
+    exclude_patterns: tuple[str, ...],
 ) -> None:
     """Run Layer 1 structural, link, and silent-loss audit on docbuild output."""
-    report = audit_directory(target_dir, html_dir=html_dir)
+    report = audit_directory(
+        target_dir,
+        html_dir=html_dir,
+        only_md=only_md,
+        exclude_patterns=exclude_patterns or None,
+    )
     console = Console()
     _render_audit_report(report, console)
 

@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
-import re
+from collections.abc import Sequence
+from fnmatch import fnmatch
 from pathlib import Path
+from re import MULTILINE, compile, sub  # noqa: A004
 from urllib.parse import urlsplit
 
 from justhtml import JustHTML
 
-from docbuild_llms_eval.evaluator.models import AuditFinding, IndexAuditResult, LlmsEntry, Severity
+from docbuild_llms_eval.evaluator.models import (
+    AuditFinding,
+    IndexAuditResult,
+    LlmsEntry,
+    Severity,
+)
 
-_ENTRY_RE = re.compile(
+_ENTRY_RE = compile(
     r"^\s*-\s+\[(?P<title>[^\]]*)\]\((?P<url>[^)\s]+)\)(?:\s*:\s*(?P<desc>.+))?\s*$"
 )
+_HEADING_RE = compile(r"^#{1,6}[ \t]+(.+)$", MULTILINE)
+_ANCHOR_ATTR_RE = compile(r"""(?:id|name)\s*=\s*["']([^"']+)["']""")
 _NOISE_FILENAMES = ("doc-gfdl-license.md",)
 
 
@@ -51,8 +60,27 @@ def parse_llms_txt(content: str) -> tuple[list[str], list[str], list[str], list[
 
 def _normalize_local_url(url: str) -> str:
     """Strip query parameters and fragment identifiers from a URL."""
-    parsed = urlsplit(url)
-    return parsed.path
+    return urlsplit(url).path
+
+
+def _slugify_heading(text: str) -> str:
+    """Convert a Markdown heading into a GitHub-compatible anchor slug."""
+    cleaned = sub(r"[^\w\s-]", "", text.strip().lower())
+    return sub(r"\s+", "-", cleaned).strip("-")
+
+
+def _fragment_exists(md_path: Path, fragment: str) -> bool:
+    """Return True if `fragment` matches an HTML anchor or heading slug in `md_path`."""
+    try:
+        text = md_path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+    if fragment in _ANCHOR_ATTR_RE.findall(text):
+        return True
+
+    target_slug = fragment.lower()
+    return any(_slugify_heading(heading) == target_slug for heading in _HEADING_RE.findall(text))
 
 
 def resolve_entry_path(url: str, base_dir: Path, target_root: Path) -> Path | None:
@@ -67,12 +95,12 @@ def resolve_entry_path(url: str, base_dir: Path, target_root: Path) -> Path | No
 
     if clean_path.startswith("/"):
         rel = clean_path.lstrip("/")
-        candidates = [
-            target_root / rel,
-            base_dir / rel,
-        ]
-        if base_dir.name == "docs" and clean_path.startswith("/docs/"):
-            candidates.insert(0, base_dir / clean_path.removeprefix("/docs/"))
+        candidates: list[Path] = []
+        prefix = f"/{base_dir.name}/"
+        if clean_path.startswith(prefix):
+            candidates.append(base_dir / clean_path.removeprefix(prefix))
+        candidates.append(target_root / rel)
+        candidates.append(base_dir / rel)
         for candidate in candidates:
             if candidate.exists() or candidate.is_symlink():
                 return candidate
@@ -84,6 +112,19 @@ def resolve_entry_path(url: str, base_dir: Path, target_root: Path) -> Path | No
 def _is_noise_entry(path_str: str) -> bool:
     name = Path(path_str).name
     return name in _NOISE_FILENAMES or (name.startswith("rh-") and name.endswith(".md"))
+
+
+def _is_excluded_html(
+    html_file: Path,
+    html_dir: Path,
+    exclude_patterns: Sequence[str] | None,
+) -> bool:
+    """Return True if `html_file` matches any glob in `exclude_patterns`."""
+    if not exclude_patterns:
+        return False
+    rel_posix = html_file.relative_to(html_dir).as_posix()
+    name = html_file.name
+    return any(fnmatch(name, pat) or fnmatch(rel_posix, pat) for pat in exclude_patterns)
 
 
 def _locate_llms_txt(target_dir: Path) -> tuple[Path, Path]:
@@ -115,15 +156,63 @@ def _count_unique_md_files(base_dir: Path) -> tuple[int, list[Path]]:
 
 
 def _extract_alternate_md_href(html_path: Path) -> str | None:
-    """Extract `<link rel='alternate' type='text/markdown'>` href from an HTML file."""
+    """Extract `<link rel='alternate' type='text/markdown'>` href for the page `.md`."""
     try:
         doc = JustHTML(html_path.read_text(encoding="utf-8"), sanitize=False)
     except OSError:
         return None
-    link = doc.query_one('link[rel="alternate"][type="text/markdown"]')
-    if link is None:
-        return None
-    return link.attrs.get("href")
+    for link in doc.query('link[rel="alternate"][type="text/markdown"]'):
+        href = link.attrs.get("href")
+        if href and not urlsplit(href).path.rstrip("/").endswith("llms.txt"):
+            return href
+    return None
+
+
+def _resolve_html_to_md(
+    html_file: Path,
+    html_dir: Path,
+    base_dir: Path,
+    target_dir: Path,
+) -> Path | None:
+    """Resolve a single HTML file to its matching `.md` path within `target_dir`."""
+    alt_href = _extract_alternate_md_href(html_file)
+    if alt_href:
+        origins = (base_dir,) if alt_href.startswith("/") else (html_file.parent, base_dir)
+        for origin in origins:
+            cand = resolve_entry_path(alt_href, origin, target_dir)
+            if cand is not None and cand.is_file() and cand.resolve().is_relative_to(target_dir):
+                return cand.resolve()
+
+    rel_html = html_file.relative_to(html_dir)
+    for mirror in (
+        base_dir / rel_html.with_suffix(".md"),
+        base_dir / html_dir.name / rel_html.with_suffix(".md"),
+    ):
+        if mirror.is_file() and mirror.resolve().is_relative_to(target_dir):
+            return mirror.resolve()
+
+    return None
+
+
+def build_html_md_pairs(
+    html_dir: Path,
+    base_dir: Path,
+    target_dir: Path,
+    exclude_patterns: Sequence[str] | None = None,
+) -> dict[Path, Path]:
+    """Map resolved Markdown paths to their corresponding source HTML paths."""
+    pairs: dict[Path, Path] = {}
+    if not html_dir.exists():
+        return pairs
+
+    for html_file in sorted(p for p in html_dir.rglob("*.html") if p.is_file()):
+        if _is_excluded_html(html_file, html_dir, exclude_patterns):
+            continue
+        resolved_md = _resolve_html_to_md(html_file, html_dir, base_dir, target_dir)
+        if resolved_md is not None:
+            pairs.setdefault(resolved_md, html_file)
+
+    return pairs
 
 
 def _check_html_coverage(
@@ -131,32 +220,25 @@ def _check_html_coverage(
     base_dir: Path,
     target_dir: Path,
     llms_txt_path: Path,
+    exclude_patterns: Sequence[str] | None = None,
 ) -> tuple[int, float | None, list[AuditFinding]]:
     """Compute HTML-to-Markdown coverage and emit `HTML_UNCOVERED` findings."""
     findings: list[AuditFinding] = []
-    html_files = sorted(p for p in html_dir.rglob("*.html") if p.is_file())
-    total_html = len(html_files)
+    unique_html: dict[Path, Path] = {}
+    for html_file in sorted(p for p in html_dir.rglob("*.html") if p.is_file()):
+        if not _is_excluded_html(html_file, html_dir, exclude_patterns):
+            unique_html.setdefault(html_file.resolve(), html_file)
+
+    total_html = len(unique_html)
     if total_html == 0:
         return 0, None, findings
 
-    covered = 0
-    for html_file in html_files:
-        rel_html = html_file.relative_to(html_dir)
-        mirror_md = base_dir / rel_html.with_suffix(".md")
-        matched = mirror_md.exists()
+    pairs = build_html_md_pairs(html_dir, base_dir, target_dir, exclude_patterns=exclude_patterns)
+    covered_resolved = {html_path.resolve() for html_path in pairs.values()}
 
-        if not matched:
-            alt_href = _extract_alternate_md_href(html_file)
-            if alt_href:
-                alt_target = resolve_entry_path(alt_href, html_file.parent, target_dir)
-                if alt_target is None and alt_href.startswith("/"):
-                    alt_target = resolve_entry_path(alt_href, base_dir, target_dir)
-                if alt_target is not None and alt_target.exists():
-                    matched = True
-
-        if matched:
-            covered += 1
-        else:
+    for resolved_html, html_file in unique_html.items():
+        if resolved_html not in covered_resolved:
+            rel_html = html_file.relative_to(html_dir)
             findings.append(
                 AuditFinding(
                     code="HTML_UNCOVERED",
@@ -167,34 +249,18 @@ def _check_html_coverage(
                 )
             )
 
-    coverage = round((covered / total_html) * 100.0, 2)
+    coverage = round((len(covered_resolved) / total_html) * 100.0, 2)
     return total_html, coverage, findings
 
 
-def audit_index(target_dir: Path, html_dir: Path | None = None) -> IndexAuditResult:
-    """Audit `llms.txt` structure, link integrity, symlinks, and HTML-to-MD coverage."""
-    target_dir = target_dir.resolve()
-    llms_txt_path, base_dir = _locate_llms_txt(target_dir)
+def _check_llms_structure(
+    titles: list[str],
+    summaries: list[str],
+    sections: list[str],
+    llms_txt_path: Path,
+) -> list[AuditFinding]:
+    """Validate required `llms.txt` top-level heading, summary, and `## Files` section."""
     findings: list[AuditFinding] = []
-
-    if not llms_txt_path.exists():
-        findings.append(
-            AuditFinding(
-                code="LLMS_MISSING",
-                severity=Severity.ERROR,
-                message=f"llms.txt not found in {target_dir}",
-                file_path=str(llms_txt_path),
-            )
-        )
-        return IndexAuditResult(
-            llms_txt_path=str(llms_txt_path),
-            exists=False,
-            findings=findings,
-        )
-
-    content = llms_txt_path.read_text(encoding="utf-8")
-    titles, summaries, sections, entries = parse_llms_txt(content)
-
     if not titles:
         findings.append(
             AuditFinding(
@@ -234,10 +300,64 @@ def audit_index(target_dir: Path, html_dir: Path | None = None) -> IndexAuditRes
                 file_path=str(llms_txt_path),
             )
         )
+    return findings
 
+
+def _validate_local_entry_target(
+    entry: LlmsEntry,
+    resolved_target: Path,
+    target_dir: Path,
+    llms_txt_path: Path,
+) -> tuple[bool, AuditFinding | None]:
+    """Validate existence, containment, and `#fragment` of a resolved local link."""
+    if not resolved_target.resolve().is_relative_to(target_dir):
+        return False, AuditFinding(
+            code="LLMS_BROKEN_LINK",
+            severity=Severity.ERROR,
+            message=f"Local link escapes target root in llms.txt: {entry.url}",
+            file_path=str(llms_txt_path),
+            line=entry.line,
+        )
+    if resolved_target.is_symlink() and not resolved_target.exists():
+        return False, AuditFinding(
+            code="LLMS_BROKEN_LINK",
+            severity=Severity.ERROR,
+            message=f"Broken symlink target in llms.txt: {entry.url}",
+            file_path=str(llms_txt_path),
+            line=entry.line,
+        )
+    if not resolved_target.exists():
+        return False, AuditFinding(
+            code="LLMS_BROKEN_LINK",
+            severity=Severity.ERROR,
+            message=f"Broken local link in llms.txt: {entry.url}",
+            file_path=str(llms_txt_path),
+            line=entry.line,
+        )
+
+    fragment = urlsplit(entry.url).fragment
+    if fragment and resolved_target.is_file() and not _fragment_exists(resolved_target, fragment):
+        return True, AuditFinding(
+            code="LLMS_BROKEN_FRAGMENT",
+            severity=Severity.WARNING,
+            message=f"Fragment '#{fragment}' not found in target: {entry.url}",
+            file_path=str(llms_txt_path),
+            line=entry.line,
+        )
+    return True, None
+
+
+def _audit_llms_entries(
+    entries: list[LlmsEntry],
+    base_dir: Path,
+    target_dir: Path,
+    llms_txt_path: Path,
+) -> tuple[int, list[str], list[str], list[AuditFinding]]:
+    """Audit all `- [title](url)` entries in `llms.txt`."""
     seen_urls: set[str] = set()
     duplicate_urls: list[str] = []
     broken_links: list[str] = []
+    findings: list[AuditFinding] = []
 
     for entry in entries:
         stripped_title = entry.title.strip()
@@ -280,28 +400,46 @@ def audit_index(target_dir: Path, html_dir: Path | None = None) -> IndexAuditRes
 
         resolved_target = resolve_entry_path(entry.url, base_dir, target_dir)
         if resolved_target is not None:
-            if resolved_target.is_symlink() and not resolved_target.exists():
+            ok, target_finding = _validate_local_entry_target(
+                entry, resolved_target, target_dir, llms_txt_path
+            )
+            if not ok:
                 broken_links.append(entry.url)
-                findings.append(
-                    AuditFinding(
-                        code="LLMS_BROKEN_LINK",
-                        severity=Severity.ERROR,
-                        message=f"Broken symlink target in llms.txt: {entry.url}",
-                        file_path=str(llms_txt_path),
-                        line=entry.line,
-                    )
+            if target_finding is not None:
+                findings.append(target_finding)
+
+    return len(seen_urls), duplicate_urls, broken_links, findings
+
+
+def audit_index(
+    target_dir: Path,
+    html_dir: Path | None = None,
+    exclude_patterns: Sequence[str] | None = None,
+) -> IndexAuditResult:
+    """Audit `llms.txt` structure, link integrity, symlinks, and HTML-to-MD coverage."""
+    target_dir = target_dir.resolve()
+    llms_txt_path, base_dir = _locate_llms_txt(target_dir)
+
+    if not llms_txt_path.exists():
+        return IndexAuditResult(
+            llms_txt_path=str(llms_txt_path),
+            exists=False,
+            findings=[
+                AuditFinding(
+                    code="LLMS_MISSING",
+                    severity=Severity.ERROR,
+                    message=f"llms.txt not found in {target_dir}",
+                    file_path=str(llms_txt_path),
                 )
-            elif not resolved_target.exists():
-                broken_links.append(entry.url)
-                findings.append(
-                    AuditFinding(
-                        code="LLMS_BROKEN_LINK",
-                        severity=Severity.ERROR,
-                        message=f"Broken local link in llms.txt: {entry.url}",
-                        file_path=str(llms_txt_path),
-                        line=entry.line,
-                    )
-                )
+            ],
+        )
+
+    titles, summaries, sections, entries = parse_llms_txt(llms_txt_path.read_text(encoding="utf-8"))
+    findings = _check_llms_structure(titles, summaries, sections, llms_txt_path)
+    unique_urls, duplicate_urls, broken_links, entry_findings = _audit_llms_entries(
+        entries, base_dir, target_dir, llms_txt_path
+    )
+    findings.extend(entry_findings)
 
     total_md_files, dangling_symlinks = _count_unique_md_files(base_dir)
     for symlink_path in dangling_symlinks:
@@ -317,9 +455,12 @@ def audit_index(target_dir: Path, html_dir: Path | None = None) -> IndexAuditRes
     total_html_files = 0
     coverage: float | None = None
     if html_dir is not None:
-        html_dir_resolved = html_dir.resolve()
         total_html_files, coverage, cov_findings = _check_html_coverage(
-            html_dir_resolved, base_dir, target_dir, llms_txt_path
+            html_dir.resolve(),
+            base_dir,
+            target_dir,
+            llms_txt_path,
+            exclude_patterns=exclude_patterns,
         )
         findings.extend(cov_findings)
 
@@ -330,7 +471,7 @@ def audit_index(target_dir: Path, html_dir: Path | None = None) -> IndexAuditRes
         summaries=summaries,
         sections=sections,
         entries=entries,
-        unique_urls=len(seen_urls),
+        unique_urls=unique_urls,
         duplicate_urls=duplicate_urls,
         broken_links=broken_links,
         total_md_files=total_md_files,
