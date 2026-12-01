@@ -1,0 +1,17 @@
+name: SLES 16.1 Quickstart Deliverables
+tasks:
+  - id: sles-os-id
+    question: How do I identify the operating system in SUSE Linux?
+    expected_doc: SLE-os-identification/index.md
+    required_facts:
+      - SUSE Linux
+  - id: sles-ansible-pkg
+    question: Which package ships Ansible Linux system roles on SLES 16.1?
+    expected_doc: SLES-ansible-roles/index.md
+    required_facts:
+      - ansible-linux-system-roles
+  - id: sles-ansible-dir
+    question: Where are the Ansible Linux system roles collections installed on disk?
+    expected_doc: SLES-ansible-roles/index.md
+    required_facts:
+      - /usr/share/ansible/collections

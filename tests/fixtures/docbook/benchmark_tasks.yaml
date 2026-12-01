@@ -1,0 +1,12 @@
+name: DocBook Snapper Fixture Suite
+tasks:
+  - id: db-snapshots
+    question: How do I list snapper snapshots on SLES 16.1?
+    expected_doc: index.md
+    required_facts:
+      - snapper list
+  - id: db-rollback
+    question: How do I perform a Btrfs rollback to snapshot 42?
+    expected_doc: rollback.md
+    required_facts:
+      - snapper rollback 42
