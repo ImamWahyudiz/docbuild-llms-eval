@@ -1,0 +1,8 @@
+# SLES 16.1 Documentation
+
+> Snapshot and rollback administration guides for SLES 16.1.
+
+## Files
+
+- [Managing Snapshots | SLES 16.1](index.md): Overview of snapper snapshot management
+- [Btrfs Rollback | SLES 16.1](rollback.md#steps): Step-by-step rollback procedure

@@ -1,8 +1,84 @@
 """Command-line interface for docbuild-llms-eval."""
 
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
 import click
+from rich.console import Console
+from rich.table import Table
 
 from docbuild_llms_eval import __version__
+from docbuild_llms_eval.evaluator import AuditReport, Severity, audit_directory
+
+
+def _render_audit_report(report: AuditReport, console: Console) -> None:
+    """Render a Rich terminal summary for a Layer 1 audit report."""
+    idx = report.index_result
+    if idx is not None:
+        cov = f"{idx.html_to_md_coverage:.1f}%" if idx.html_to_md_coverage is not None else "n/a"
+        console.print(
+            f"[bold]Index:[/bold] {idx.llms_txt_path} "
+            f"(exists={idx.exists}, entries={len(idx.entries)}, "
+            f"unique_urls={idx.unique_urls}, md_files={idx.total_md_files}, coverage={cov})"
+        )
+
+    if report.file_results:
+        file_table = Table(title="Markdown Files")
+        file_table.add_column("File", overflow="fold")
+        file_table.add_column("MD Tokens", justify="right")
+        file_table.add_column("HTML Tokens", justify="right")
+        file_table.add_column("Savings", justify="right")
+        file_table.add_column("Findings", justify="right")
+
+        target_root = Path(report.target_dir)
+        for fr in report.file_results:
+            try:
+                rel = str(Path(fr.md_path).relative_to(target_root))
+            except ValueError:
+                rel = fr.md_path
+            html_tok = str(fr.html_tokens) if fr.html_tokens is not None else "-"
+            sav = f"{fr.token_savings_pct:.1f}%" if fr.token_savings_pct is not None else "-"
+            file_table.add_row(rel, str(fr.md_tokens), html_tok, sav, str(len(fr.findings)))
+        console.print(file_table)
+
+    all_findings = []
+    if idx is not None:
+        all_findings.extend(idx.findings)
+    for fr in report.file_results:
+        all_findings.extend(fr.findings)
+
+    if all_findings:
+        find_table = Table(title="Audit Findings")
+        find_table.add_column("Severity")
+        find_table.add_column("Code")
+        find_table.add_column("Location", overflow="fold")
+        find_table.add_column("Message", overflow="fold")
+
+        for finding in all_findings:
+            style = {
+                Severity.ERROR: "red",
+                Severity.WARNING: "yellow",
+                Severity.INFO: "cyan",
+            }[finding.severity]
+            loc = finding.file_path or "-"
+            if finding.line is not None:
+                loc = f"{loc}:{finding.line}"
+            find_table.add_row(
+                f"[{style}]{finding.severity.value.upper()}[/{style}]",
+                finding.code,
+                loc,
+                finding.message,
+            )
+        console.print(find_table)
+
+    status = "[green]PASS[/green]" if report.passed else "[red]FAIL[/red]"
+    console.print(
+        f"Result: {status} — "
+        f"{report.error_count} error(s), {report.warning_count} warning(s), "
+        f"{report.info_count} info"
+    )
 
 
 @click.group()
@@ -12,18 +88,54 @@ def main() -> None:
 
 
 @main.command()
-def audit() -> None:
+@click.argument(
+    "target_dir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+)
+@click.option(
+    "--html-dir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    default=None,
+    help="Optional source HTML directory for silent-loss and token-savings checks.",
+)
+@click.option(
+    "--json-out",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Write machine-readable JSON audit report to this path.",
+)
+@click.option(
+    "--strict",
+    is_flag=True,
+    default=False,
+    help="Fail with non-zero exit code on warnings as well as errors.",
+)
+def audit(
+    target_dir: Path,
+    html_dir: Path | None,
+    json_out: Path | None,
+    strict: bool,
+) -> None:
     """Run Layer 1 structural, link, and silent-loss audit on docbuild output."""
-    click.echo("audit command is not yet implemented (planned for Day 1-2).")
+    report = audit_directory(target_dir, html_dir=html_dir)
+    console = Console()
+    _render_audit_report(report, console)
+
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+
+    if report.error_count > 0 or (strict and report.warning_count > 0):
+        sys.exit(1)
 
 
 @main.command()
 def mcp() -> None:
     """Start the Layer 2 docbuild-llms-mcp server."""
-    click.echo("mcp command is not yet implemented (planned for Day 3).")
+    click.echo("mcp command is not yet implemented (planned for Day 2).")
 
 
 @main.command()
 def bench() -> None:
     """Run Layer 3 agentic navigation benchmark and generate HTML scorecard."""
-    click.echo("bench command is not yet implemented (planned for Day 4-5).")
+    click.echo("bench command is not yet implemented (planned for Day 2).")

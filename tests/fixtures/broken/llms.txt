@@ -1,0 +1,12 @@
+# Broken Doc A
+# Broken Doc B
+
+> Broken summary.
+
+## Files
+
+- [Valid Page](index.md)
+- [Valid Page Duplicate](index.md)
+- [| SUSE Linux](empty.md)
+- [Missing Page](does-not-exist.md)
+- [GFDL](doc-gfdl-license.md)
