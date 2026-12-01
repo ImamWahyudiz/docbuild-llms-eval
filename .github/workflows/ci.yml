@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --frozen --extra mcp
+
+      - name: Ruff lint
+        run: uv run ruff check
+
+      - name: Ruff format check
+        run: uv run ruff format --check
+
+      - name: Run pytest
+        run: uv run pytest
+
+      - name: Layer 1 import hygiene check
+        run: |
+          uv run python -c '
+          import ast
+          from pathlib import Path
+
+          forbidden = {"fastmcp", "mcp", "openai", "anthropic", "google"}
+          for py_file in Path("src/docbuild_llms_eval/evaluator").rglob("*.py"):
+              tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Import):
+                      names = [alias.name.split(".")[0] for alias in node.names]
+                  elif isinstance(node, ast.ImportFrom) and node.module:
+                      names = [node.module.split(".")[0]]
+                  else:
+                      continue
+                  bad = forbidden & set(names)
+                  assert not bad, f"{py_file} imports forbidden package(s): {bad}"
+          print("Layer 1 import hygiene OK")
+          '
