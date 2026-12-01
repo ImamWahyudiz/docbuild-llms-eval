@@ -8,26 +8,37 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from docbuild_llms_eval.evaluator.content_audit import parse_frontmatter
 from docbuild_llms_eval.evaluator.index_audit import parse_llms_txt
 
-_HEADING_RE = re.compile(r"^#{1,6}\s+(.+)$", re.MULTILINE)
+_HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+)$", re.MULTILINE)
+_FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)
 
 
 def resolve_safe_path(root: Path, rel_path: str) -> Path:
     """Resolve `rel_path` inside `root`, rejecting any traversal or symlink escape."""
     resolved_root = root.resolve()
-    cleaned = rel_path.strip()
-    if cleaned.startswith("/docs/"):
-        rel = (
-            cleaned.removeprefix("/docs/") if resolved_root.name == "docs" else cleaned.lstrip("/")
-        )
-        candidate = (resolved_root / rel).resolve()
-    elif cleaned.startswith("/"):
-        candidate = (resolved_root / cleaned.lstrip("/")).resolve()
+    clean_path = urlsplit(rel_path.strip()).path
+
+    if clean_path.startswith("/"):
+        root_prefix = f"/{resolved_root.name}"
+        if clean_path == "/docs" or clean_path.startswith("/docs/"):
+            if resolved_root.name == "docs":
+                sub = clean_path.removeprefix("/docs").lstrip("/")
+                candidate = (resolved_root / sub).resolve()
+            elif (resolved_root / "docs").is_dir():
+                candidate = (resolved_root / clean_path.lstrip("/")).resolve()
+            else:
+                raise ValueError(f"Absolute path outside configured root: {rel_path!r}")
+        elif clean_path == root_prefix or clean_path.startswith(f"{root_prefix}/"):
+            sub = clean_path.removeprefix(root_prefix).lstrip("/")
+            candidate = (resolved_root / sub).resolve()
+        else:
+            raise ValueError(f"Absolute path outside allowed route prefix: {rel_path!r}")
     else:
-        candidate = (resolved_root / cleaned).resolve()
+        candidate = (resolved_root / clean_path).resolve()
 
     if not candidate.is_relative_to(resolved_root):
         raise ValueError(f"Path escapes configured root: {rel_path!r}")
@@ -127,9 +138,11 @@ class DocsStore:
             text = resolved.read_text(encoding="utf-8")
             rel_path = md_path.relative_to(self.root).as_posix()
             title = _extract_title(text, fallback=md_path.name)
-            headings_text = " ".join(_HEADING_RE.findall(text)).lower()
+            _, body, _ = parse_frontmatter(text)
+            body_no_code = _FENCED_CODE_RE.sub("", body)
+            headings_text = " ".join(_HEADING_RE.findall(body_no_code)).lower()
             title_lower = title.lower()
-            body_lower = text.lower()
+            body_lower = body.lower()
 
             score = 0
             for term in terms:
@@ -142,7 +155,7 @@ class DocsStore:
             if score <= 0:
                 continue
 
-            snippet = _extract_snippet(text, terms[0])
+            snippet = _extract_snippet(body, terms)
             hits.append(
                 {
                     "path": rel_path,
@@ -156,14 +169,16 @@ class DocsStore:
         return hits[: max(1, max_results)]
 
 
-def _extract_snippet(text: str, term: str, radius: int = 80) -> str:
-    """Return a single-line excerpt around the first occurrence of `term`."""
-    idx = text.lower().find(term)
-    if idx < 0:
-        return " ".join(text[: radius * 2].split())
-    start = max(0, idx - radius)
-    end = min(len(text), idx + len(term) + radius)
-    return " ".join(text[start:end].split())
+def _extract_snippet(text: str, terms: list[str], radius: int = 80) -> str:
+    """Return a single-line excerpt around the first matching term in `text`."""
+    lower_text = text.lower()
+    for term in terms:
+        idx = lower_text.find(term)
+        if idx >= 0:
+            start = max(0, idx - radius)
+            end = min(len(text), idx + len(term) + radius)
+            return " ".join(text[start:end].split())
+    return " ".join(text[: radius * 2].split())
 
 
 def create_server(root_dir: Path | str | None = None) -> Any:
