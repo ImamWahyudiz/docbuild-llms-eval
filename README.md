@@ -29,6 +29,7 @@ uv run ruff check
 
 ## Project Docs
 
+- [Contributor Guide](CONTRIBUTING.md)
 - [Product Requirements Document](docs/PRD.md)
 - [5-Day Hack Week Execution Plan](docs/PLAN.md)
 - [Agent & Contributor Guide](AGENTS.md)
