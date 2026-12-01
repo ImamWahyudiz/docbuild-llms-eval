@@ -12,8 +12,7 @@ def create_server() -> Any:
         from fastmcp import FastMCP
     except ImportError as exc:
         raise RuntimeError(
-            "fastmcp is required to run docbuild-llms-mcp. "
-            "Install it with: uv sync --extra mcp"
+            "fastmcp is required to run docbuild-llms-mcp. Install it with: uv sync --extra mcp"
         ) from exc
 
     return FastMCP("docbuild-llms-mcp")
