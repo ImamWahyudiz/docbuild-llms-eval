@@ -101,7 +101,7 @@ Example MCP client config (`stdio`):
   "mcpServers": {
     "docbuild-llms": {
       "command": "uv",
-      "args": ["run", "--directory", "/path/to/docbuild-llms-eval", "docbuild-eval", "mcp", "--root", "/path/to/target/docs"]
+      "args": ["run", "--extra", "mcp", "--directory", "/path/to/docbuild-llms-eval", "docbuild-eval", "mcp", "--root", "/path/to/target/docs"]
     }
   }
 }
@@ -122,11 +122,10 @@ uv run docbuild-eval bench /path/to/target/docs \
 Supported `-f/--format` values for `bench`: `terminal`, `json`, `markdown`, `csv`.
 
 The generated single-file HTML scorecard (`reports/scorecard.html`) includes:
-- **Composite AI-Readiness Grade (A–F)** and score (`0–100`) combining audit health and navigation accuracy.
-- **Audit vs. Navigation Breakdown** (coverage, error/warning/info counts, navigation pass rate, and average hops).
-- **Per-File Token Savings** comparing HTML vs. Markdown token counts.
-- **Silent-Loss & Metadata Alerts** highlighting any structural, TOC, or frontmatter findings.
-- **Per-Task Hop Trace** showing Hop 1 (`llms.txt`) and Hop 2 (MCP search fallback) selection for each benchmark question.
+- **KPI Summary Cards:** Composite AI-Readiness Grade (`A`–`F`), Composite Score (`0–100`), Navigation Accuracy, Average Hops, Average Token Savings, and Audit Errors / Warnings.
+- **Navigation Benchmark Table:** Per-task results (`ID`, `Question`, `Expected`, `Selected`, `Hops`, `Status`).
+- **Audit Findings Table:** Severity-tagged structural, link-integrity, silent-loss, and frontmatter findings.
+- **Token Savings by File Table:** Per-file HTML vs. Markdown token counts and savings percentages.
 
 ---
 

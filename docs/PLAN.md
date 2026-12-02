@@ -61,20 +61,20 @@ uv run ruff check && uv run ruff format --check
 - **`src/docbuild_llms_eval/evaluator/` (Layer 1)** must stay **100% deterministic, offline, and free of `fastmcp`, `mcp`, or LLM SDK imports** so it can be upstreamed cleanly to [`openSUSE/docbuild#800`](https://github.com/openSUSE/docbuild/issues/800).
 - See [AGENTS.md](../AGENTS.md) for conventions, [PRD.md](PRD.md) for full requirements, and [DOCBUILD_PR_RESEARCH.md](DOCBUILD_PR_RESEARCH.md) for alignment with active `docbuild` PRs (`#831`, `#833`, `#818`).
 
-### 3. Open GitHub Milestones & Issues
-- **[Milestone 1: Day 1–2 Core Development](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/1)**
+### 3. GitHub Milestones & Issues
+- **[Milestone 1: Day 1–2 Core Development](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/1)** *(Completed)*
   - `#1` (Closed) — Layer 1 Fixtures, Models & Index Audit
   - `#2` (Closed) — Layer 1 Silent-Loss & Content Audit + `audit` CLI
   - `#3` (Closed) — Layer 2 Read-Only `FastMCP` Server + `mcp` CLI
-  - `#4` — Layer 3 Navigation Benchmark & HTML Scorecard *(implemented, pending final review)*
-- **[Milestone 2: Day 3 Bug Fixing, Testing & Upstream Readiness](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/2)**
-  - `#5` — End-to-End Real-Data Stress Test (SLES 16.1) Tracker
+  - `#4` (Completed) — Layer 3 Navigation Benchmark & HTML Scorecard
+- **[Milestone 2: Day 3 Bug Fixing, Testing & Upstream Readiness](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/2)** *(Completed via PRs `#15`, `#16`, `#24`)*
+  - `#5` — End-to-End Real-Data Stress Test (SLES 16.1) Tracker *(report in [docs/SLES16_EVAL_REPORT.md](SLES16_EVAL_REPORT.md))*
   - `#6` — Layer 1 Upstream Readiness Audit for `openSUSE/docbuild#800`
-  - `#8` (`bug`, `help wanted`) — PR `#833` non-mirrored HTML→MD pairing, route prefixes & root containment
-  - `#9` (`bug`, `help wanted`) — Blockquote code-block regex, GFM table regex & Antora/DAPS DOM scoping
-  - `#10` (`bug`, `good first issue`) — MCP `#fragment` stripping, leading-`/` path safety & `search_docs`
-  - `#11` (`bug`, `help wanted`) — Benchmark Hop 1 `docs/` relative paths, suffix matching & scoring
-  - `#12` (`enhancement`, `help wanted`) — Close Layer 1 PRD & PR `#831`/`#804` spec gaps
-  - `#13` (`enhancement`, `good first issue`) — Upgrade DocBook/Antora fixtures & add missing unit tests
-- **[Milestone 3: Day 4 Documentation, Report & Hack Week Close](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/3)**
+  - `#8` — PR `#833` non-mirrored HTML→MD pairing, route prefixes & root containment
+  - `#9` — Blockquote code-block regex, GFM table regex & Antora/DAPS DOM scoping
+  - `#10` — MCP `#fragment` stripping, leading-`/` path safety & `search_docs`
+  - `#11` — Benchmark Hop 1 `docs/` relative paths, suffix matching & scoring
+  - `#12` — Close Layer 1 PRD & PR `#831`/`#804` spec gaps
+  - `#13` — Upgrade DocBook/Antora fixtures & add missing unit tests
+- **[Milestone 3: Day 4 Documentation, Report & Hack Week Close](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/3)** *(Day 4 ready for PR; Day 5 demo/submission)*
   - `#7` — Polish Documentation, Evaluation Report & Hack Week 26 Demo/Close Report
