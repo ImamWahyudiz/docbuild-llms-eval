@@ -81,6 +81,10 @@ def test_format_audit_report_all_formats(tmp_path: Path) -> None:
     json_out = json.loads(format_audit_report(report, OutputFormat.JSON))
     assert json_out["target_dir"] == str(tmp_path)
     assert len(json_out["file_results"]) == 1
+    assert json_out["error_count"] == 1
+    assert json_out["warning_count"] == 1
+    assert json_out["info_count"] == 1
+    assert json_out["passed"] is False
 
     md_out = format_audit_report(report, OutputFormat.MARKDOWN)
     assert "# docbuild-llms-eval Audit Report" in md_out
@@ -183,13 +187,58 @@ def test_cli_audit_formats_output_and_exports(tmp_path: Path) -> None:
 
 
 def test_cli_audit_invalid_export_rejected(tmp_path: Path) -> None:
-    """Verify invalid `--export` syntax or unknown format exits with code 2."""
+    """Verify invalid `--export` syntax, unknown format, or directory target exits with code 2."""
     runner = CliRunner()
     bad_syntax = runner.invoke(main, ["audit", str(tmp_path), "--export", "sarif_no_equals"])
     assert bad_syntax.exit_code == 2
 
     bad_fmt = runner.invoke(main, ["audit", str(tmp_path), "--export", "yaml=out.yaml"])
     assert bad_fmt.exit_code == 2
+
+    bad_dir = runner.invoke(main, ["audit", str(tmp_path), "--export", f"sarif={tmp_path}"])
+    assert bad_dir.exit_code == 2
+
+
+def test_junit_multi_error_testcase_and_terminal_export_no_stdout_leak(tmp_path: Path) -> None:
+    """Verify JUnit keeps failures <= tests and `--export terminal=...` does not leak to stdout."""
+    multi_err_report = AuditReport(
+        target_dir=str(tmp_path),
+        index_result=IndexAuditResult(
+            llms_txt_path=str(tmp_path / "llms.txt"),
+            exists=True,
+            findings=[
+                AuditFinding(
+                    code="LLMS_DUPLICATE_URL",
+                    severity=Severity.ERROR,
+                    message=f"Duplicate #{i}",
+                    file_path=str(tmp_path / "llms.txt"),
+                    line=i + 1,
+                )
+                for i in range(3)
+            ],
+        ),
+    )
+    root = ET.fromstring(format_audit_report(multi_err_report, OutputFormat.JUNIT))
+    assert root.attrib["tests"] == "1"
+    assert root.attrib["failures"] == "1"
+    failures = root.findall(".//failure")
+    assert len(failures) == 1
+    assert "Duplicate #0" in (failures[0].text or "")
+    assert "Duplicate #2" in (failures[0].text or "")
+
+    (tmp_path / "llms.txt").write_text("# Doc\n\n> Summary\n\n## Files\n\n- [Page](page.md)\n")
+    (tmp_path / "page.md").write_text("---\ntitle: Page\n---\n\n# Page\n\nHello.\n")
+    term_file = tmp_path / "out" / "term.txt"
+
+    runner = CliRunner()
+    res = runner.invoke(
+        main,
+        ["audit", str(tmp_path), "-f", "json", "--export", f"terminal={term_file}"],
+    )
+    assert res.exit_code == 0
+    parsed = json.loads(res.output)
+    assert parsed["passed"] is True
+    assert "PASS" in term_file.read_text(encoding="utf-8")
 
 
 def test_cli_bench_formats(tmp_path: Path) -> None:

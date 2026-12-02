@@ -67,6 +67,11 @@ def _normalize_token(tok: str) -> str:
     return tok
 
 
+def _raw_tokens(text: str) -> set[str]:
+    """Extract un-normalized lowercase non-stopword tokens for literal substring search."""
+    return {tok for tok in _WORD_RE.findall(text.lower()) if tok not in _STOPWORDS}
+
+
 def _tokenize(text: str) -> set[str]:
     """Extract normalized lowercase non-stopword tokens (splitting compound identifiers too)."""
     raw_tokens = _WORD_RE.findall(text.lower())
@@ -172,7 +177,8 @@ def evaluate_task(task: BenchmarkTask, store: DocsStore) -> TaskResult:
         hops = 1
     else:
         # Hop 2: Fall back to MCP keyword search across Markdown files
-        query = " ".join(sorted(q_tokens)) or task.question
+        raw_q_tokens = _raw_tokens(task.question)
+        query = " ".join(sorted(raw_q_tokens | q_tokens)) or task.question
         hits = store.search_docs(query, deliverable=task.deliverable, max_results=5)
         if hits:
             selected_doc = hits[0]["path"]

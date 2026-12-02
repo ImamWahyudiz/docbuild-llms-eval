@@ -257,15 +257,27 @@ def _build_junit_testcase(
     name: str,
     findings: list[AuditFinding],
 ) -> int:
-    """Append a JUnit `<testcase>` element and return the number of error findings."""
+    """Append a JUnit `<testcase>` element and return 1 if any error occurred, else 0."""
     tc = ET.SubElement(suite_el, "testcase", classname=classname, name=name)
     errors = [f for f in findings if f.severity == Severity.ERROR]
     non_errors = [f for f in findings if f.severity != Severity.ERROR]
 
-    for err in errors:
-        fail_el = ET.SubElement(tc, "failure", type=err.code, message=err.message)
-        loc = f"{err.file_path}:{err.line}" if err.file_path and err.line else (err.file_path or "")
-        fail_el.text = f"[{err.code}] {err.message}" + (f" ({loc})" if loc else "")
+    if errors:
+        summary_msg = (
+            errors[0].message
+            if len(errors) == 1
+            else f"{len(errors)} error(s): {errors[0].message}"
+        )
+        fail_el = ET.SubElement(tc, "failure", type=errors[0].code, message=summary_msg)
+        error_lines: list[str] = []
+        for err in errors:
+            loc = (
+                f"{err.file_path}:{err.line}"
+                if err.file_path and err.line
+                else (err.file_path or "")
+            )
+            error_lines.append(f"[{err.code}] {err.message}" + (f" ({loc})" if loc else ""))
+        fail_el.text = "\n".join(error_lines)
 
     if non_errors:
         sys_out = ET.SubElement(tc, "system-out")
@@ -273,7 +285,7 @@ def _build_junit_testcase(
             f"[{f.severity.value.upper()}] {f.code}: {f.message}" for f in non_errors
         )
 
-    return len(errors)
+    return 1 if errors else 0
 
 
 def _format_junit(report: AuditReport) -> str:
@@ -323,6 +335,11 @@ def format_audit_report(report: AuditReport, fmt: OutputFormat) -> str:
         case OutputFormat.JUNIT:
             return _format_junit(report)
         case OutputFormat.TERMINAL:
-            console = Console(record=True, force_terminal=False, width=120)
+            console = Console(
+                file=io.StringIO(),
+                record=True,
+                force_terminal=False,
+                width=120,
+            )
             render_terminal_report(report, console)
             return console.export_text()

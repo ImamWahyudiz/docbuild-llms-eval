@@ -163,7 +163,7 @@ def test_pr842_main_page_toc_preservation_and_part_stripping(tmp_path: Path) -> 
         encoding="utf-8",
     )
     (tmp_path / "index.md").write_text(
-        "---\ntitle: Home\n---\n\n# Home\n\n## Start\n\nPlain text with no links.\n",
+        "---\ntitle: Home\n---\n\n# Home\n\n## Start\n\n![Logo](logo.png)\n\nPlain text.\n",
         encoding="utf-8",
     )
 

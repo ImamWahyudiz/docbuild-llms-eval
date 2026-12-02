@@ -95,3 +95,32 @@ def test_hop1_stemming_and_idf_tiebreak(tmp_path: Path) -> None:
     assert report.task_results[0].passed is True
     assert report.task_results[0].hops == 1
     assert report.task_results[0].selected_doc == "SLE-os-identification/index.md"
+
+
+def test_hop2_search_docs_preserves_raw_ies_tokens(tmp_path: Path) -> None:
+    """Verify Hop 2 search_docs still matches un-normalized `-ies` words like `repositories`."""
+    (tmp_path / "llms.txt").write_text(
+        "# Docs\n\n> General overview\n\n## Files\n\n"
+        "- [Overview](overview.md)\n"
+        "- [Zypper](zypper.md)\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "overview.md").write_text("---\ntitle: Overview\n---\n\nGeneral info.\n")
+    (tmp_path / "zypper.md").write_text(
+        "---\ntitle: Zypper\n---\n\nConfigure software repositories with zypper.\n"
+    )
+
+    suite = BenchmarkSuite(
+        name="Hop 2 -ies",
+        tasks=[
+            BenchmarkTask(
+                id="t_repos",
+                question="How do I configure software repositories?",
+                expected_doc="zypper.md",
+                required_facts=["software repositories"],
+            )
+        ],
+    )
+    report = run_benchmark(tmp_path, suite)
+    assert report.task_results[0].passed is True
+    assert report.task_results[0].hops == 2
