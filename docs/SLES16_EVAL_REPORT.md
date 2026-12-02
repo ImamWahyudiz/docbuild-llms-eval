@@ -13,13 +13,13 @@ We evaluated a full 4-deliverable SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-
 
 - **Individual HTML → Markdown conversion is strong:** `100.0%` coverage across `12` unique Markdown files, **`64.1%`–`92.0%` token savings** across the 8 non-license files (`81.9%` avg; `68.4%` avg across all 12 files including `doc-gfdl-license.md`), `0` content silent-loss errors (code blocks, tables, admonitions, headings), `0` `SILENT_LOSS_MAIN_TOC` findings (PR `#842` preserved in-body TOC links on all 4 `index.md` pages), `0` `MD_RAW_CATEGORY_ID` findings (PR `#855` resolved raw `cat.*` IDs, leaving `0` findings on all 12 `.md` files), and `0` missing `<link rel="alternate">` / `<link rel="index">` tags.
 - **Agentic navigation is 100% accurate at 1.00 avg hops** after adding lightweight inflection normalization and IDF-weighted Hop 1 scoring.
-- **Multi-deliverable `llms.txt` orchestration has critical upstream bugs:** `docbuild build run` rescans the shared `html/` tree per deliverable and appends to `llms.txt`, producing **75 duplicate URL errors** (`87` entries for `12` unique URLs) and **8 H1 headers** — pulling the composite AI-Readiness Grade down to **F (`50.0 / 100`)**.
+- **Multi-deliverable `llms.txt` orchestration has critical upstream bugs ([`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856)):** `docbuild build run` rescans the shared `html/` tree per deliverable and appends to `llms.txt`, producing **75 duplicate URL errors** (`87` entries for `12` unique URLs) and **8 H1 headers** — pulling the composite AI-Readiness Grade down to **F (`50.0 / 100`)**.
 
 ---
 
 ## 2. Why Findings Increased Across Retests
 
-The jump from `27` errors (`0.31.0`) to `75` errors (`0.32.0`) is **not** a regression from PR `#855`/`#842`/`#851` — it is caused by `docbuild`'s `open("llms.txt", "a")` append-without-reset behavior (`#856`) across consecutive runs:
+The jump from `27` errors (`0.31.0`) to `75` errors (`0.32.0`) is **not** a regression from PR `#855`/`#842`/`#851` — it is an upstream `openSUSE/docbuild` bug ([`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856)) caused by `open("llms.txt", "a")` append-without-reset and shared-directory rescanning across deliverables (note: even a clean single `build run` still produces `27` duplicate URLs and `4` H1 headers until `#856` is fixed in `docbuild`):
 
 | Run | `docbuild` Baseline | Deliverables / Runs | H1 Headers | `llms.txt` Entries | `LLMS_DUPLICATE_URL` | `MD_RAW_CATEGORY_ID` |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
