@@ -131,12 +131,12 @@ The generated single-file HTML scorecard (`reports/scorecard.html`) includes:
 
 ## Real-World SLES 16.1 Evaluation Highlights
 
-Running `docbuild-eval` against a full 4-deliverable `openSUSE/docbuild` (`d162ff4c7`) SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-os-identification`, `DC-SLES-klp`, `DC-SLES-ansible-roles`) demonstrated:
+Running `docbuild-eval` against a full 4-deliverable `openSUSE/docbuild` `0.32.0` (`52df7b727`) SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-os-identification`, `DC-SLES-klp`, `DC-SLES-ansible-roles`) demonstrated:
 
-- **Conversion quality:** `100.0%` HTML→MD coverage (`12` Markdown files), `64.1%`–`92.0%` token savings, `0` silent-loss errors, `0` `SILENT_LOSS_MAIN_TOC` findings (PR `#842`), and `0` missing `<link rel="alternate">` tags.
+- **Conversion quality:** `100.0%` HTML→MD coverage (`12` Markdown files), `64.1%`–`92.0%` token savings (`81.9%` avg across 8 non-license files; `68.4%` avg all 12 files), `0` silent-loss errors, `0` `SILENT_LOSS_MAIN_TOC` findings (PR `#842`), `0` `MD_RAW_CATEGORY_ID` findings (PR `#855` resolved raw `cat.*` IDs), and `0` missing `<link rel="alternate">` tags.
 - **Navigation accuracy:** `100.0%` (`1.00` avg hops) across the SLES 16.1 task suite.
 - **Upstream `docbuild` bugs surfaced and filed:**
-  - [`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856) — Multi-deliverable `build run` rescans the shared `html/` tree per deliverable, appending duplicate `llms.txt` entries/headers (`39` entries for `12` files, `4` H1 headers) and overwriting all `.md` frontmatter `categories` with the last deliverable's category.
+  - [`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856) — Multi-deliverable `build run` rescans the shared `html/` tree per deliverable, appending duplicate `llms.txt` entries/headers (`87` entries for `12` unique URLs, `75` duplicate URL errors, `8` H1 headers).
   - [`openSUSE/docbuild#857`](https://github.com/openSUSE/docbuild/issues/857) — `rh-*.html` pages render with malformed `[| <Product>]` titles in `llms.txt`, and `rh-*.md` / `doc-gfdl-license.md` are indexed by default.
 
 See the full write-up in [SLES 16.1 Evaluation Report](docs/SLES16_EVAL_REPORT.md).

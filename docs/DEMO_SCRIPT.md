@@ -2,7 +2,7 @@
 
 **Project:** `docbuild-llms-eval` — AI-Readiness Eval & MCP Testbed for `openSUSE/docbuild`  
 **Target Duration:** 2:00 minutes  
-**Target Environment:** `openSUSE/docbuild` (`0.31.0`, `main` @ `d162ff4c7`) SLES 16.1 build (`sles/16.1/en-us`) or offline fixtures (`tests/fixtures/`)
+**Target Environment:** `openSUSE/docbuild` (`0.32.0`, `main` @ `52df7b727`) SLES 16.1 build (`sles/16.1/en-us`) or offline fixtures (`tests/fixtures/`)
 
 ---
 
@@ -23,8 +23,8 @@
   ```
 - **Show:** Terminal summary and multi-format export (`-f markdown`, `--export sarif=...`, `--export junit=...`).
 - **Say:**
-  > "Running Layer 1 against a real 4-deliverable SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-os-identification`, `DC-SLES-klp`, `DC-SLES-ansible-roles`) shows strong per-page conversion: **100.0% coverage** across 12 Markdown files, **64.1%–92.0% token savings**, **0 silent-loss errors**, and **0 `SILENT_LOSS_MAIN_TOC` findings**—confirming PR `#842` preserves in-body TOCs on main pages.
-  > At the same time, the audit immediately caught real upstream bugs: **27 duplicate URL errors** and **4 H1 headers** in `llms.txt`, plus cross-deliverable `cat.administration` frontmatter overwrites—which we filed as `openSUSE/docbuild#856` and `#857`."
+  > "Running Layer 1 against a real 4-deliverable SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-os-identification`, `DC-SLES-klp`, `DC-SLES-ansible-roles`) shows strong per-page conversion: **100.0% coverage** across 12 Markdown files, **64.1%–92.0% token savings**, **0 silent-loss errors**, **0 `SILENT_LOSS_MAIN_TOC` findings** (PR `#842`), and **0 per-file findings** after PR `#855` resolved category names.
+  > At the same time, the audit immediately caught real upstream bugs: **75 duplicate URL errors** (`87` entries) and **8 H1 headers** in `llms.txt`, plus malformed `rh-*.md` titles—which we filed as `openSUSE/docbuild#856` and `#857`."
 
 ### `0:50–1:15` — Layer 2: `docbuild-llms-mcp`
 - **Run / Show:**
@@ -106,10 +106,10 @@ uv run ruff check && uv run ruff format --check
    - **Layer 3 (`benchmark/`):** ≤ 2-hop navigation evaluator + single-file HTML AI-Readiness Scorecard.
 
 3. **Slide 3 — Layer 1 Real-World SLES 16.1 Findings**
-   - Evaluated 4 deliverables (`openSUSE/docbuild` `0.31.0` @ `d162ff4c7`): `100.0%` coverage across 12 `.md` files.
-   - `64.1%`–`92.0%` token savings (`68.4%` avg all 12 files; `81.9%` avg across 8 non-license files).
-   - `0` silent-loss errors; `0` `SILENT_LOSS_MAIN_TOC` findings (PR `#842` verified).
-   - Surfaced `27` errors / `26` warnings / `26` info from multi-deliverable `llms.txt` duplication and auxiliary pages.
+   - Evaluated 4 deliverables (`openSUSE/docbuild` `0.32.0` @ `52df7b727`): `100.0%` coverage across 12 `.md` files.
+   - `64.1%`–`92.0%` token savings (`81.9%` avg across 8 non-license files; `68.4%` avg all 12 files).
+   - `0` silent-loss errors, `0` `SILENT_LOSS_MAIN_TOC` (PR `#842`), and `0` per-file findings after PR `#855` fixed `MD_RAW_CATEGORY_ID`.
+   - Surfaced `75` errors / `30` warnings / `58` info from multi-deliverable `llms.txt` duplication and auxiliary pages.
 
 4. **Slide 4 — Layer 2 & Layer 3: MCP + Navigation Scorecard**
    - Read-only `FastMCP` server gives AI clients safe, structured access to `llms.txt` and `.md` files.
