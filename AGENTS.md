@@ -9,7 +9,6 @@ Development guide for humans and AI agents working on `docbuild-llms-eval`.
 - `src/docbuild_llms_eval/mcp_server/` — **Layer 2**. Read-only `FastMCP` server (`docbuild-llms-mcp`).
 - `src/docbuild_llms_eval/benchmark/` — **Layer 3**. Agentic navigation evaluator and Jinja2 HTML scorecard.
 - `tests/` — Pytest suite and `tests/fixtures/` (DocBook/DAPS, Antora, and broken edge cases).
-- `docs/PRD.md` and `docs/PLAN.md` — Requirements and 5-day Hack Week execution plan.
 - `.agents/agents/` — Specialized subagent definitions for upstream review and fixture/eval design.
 
 ## Critical Architecture Boundary

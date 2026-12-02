@@ -71,7 +71,5 @@ uv run docbuild-eval bench tests/fixtures/docbook \
 ```
 
 For deeper background on upcoming `docbuild` changes, see:
-- [docs/PRD.md](docs/PRD.md) — Product Requirements
-- [docs/PLAN.md](docs/PLAN.md) — Execution Plan
 - [docs/DOCBUILD_PR_RESEARCH.md](docs/DOCBUILD_PR_RESEARCH.md) — Active `openSUSE/docbuild` PRs & issues
 - [AGENTS.md](AGENTS.md) — Agent & Developer Conventions

@@ -37,3 +37,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Local drafts & temporary files
+temp/

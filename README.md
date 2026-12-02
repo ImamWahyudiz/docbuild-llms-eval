@@ -146,10 +146,6 @@ See the full write-up in [SLES 16.1 Evaluation Report](docs/SLES16_EVAL_REPORT.m
 ## Project Docs
 
 - [SLES 16.1 Evaluation Report](docs/SLES16_EVAL_REPORT.md)
-- [Demo Walkthrough Script](docs/DEMO_SCRIPT.md)
-- [Hack Week 26 Close Report](docs/HACKWEEK_CLOSE_REPORT.md)
 - [Upstream `docbuild` PR & Epic #800 Research](docs/DOCBUILD_PR_RESEARCH.md)
 - [Contributor Guide](CONTRIBUTING.md)
-- [Product Requirements Document](docs/PRD.md)
-- [5-Day Hack Week Execution Plan](docs/PLAN.md)
 - [Agent & Contributor Guide](AGENTS.md)
