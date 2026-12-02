@@ -39,6 +39,17 @@ _GFM_TABLE_SEP_RE = compile(
 _GFM_TABLE_ROW_RE = compile(r"^[ \t]*(?:>[ \t]*)*\|.+\|[ \t]*$", MULTILINE)
 _MD_HEADING_RE = compile(r"^#{1,6}[ \t]+\S", MULTILINE)
 _EMPTY_HEADING_RE = compile(r"^#{1,6}[ \t]*$", MULTILINE)
+_MD_LINK_RE = compile(r"\[[^\]]+\]\([^)]+\)")
+_DOCBOOK_MAIN_SELECTORS = ", ".join(
+    (
+        "article.documentation > section.set",
+        "article.documentation > section.book",
+        "article.documentation > section.article",
+        "article.documentation > div.set",
+        "article.documentation > div.book",
+        "article.documentation > div.article",
+    )
+)
 _BOILERPLATE_PHRASES = (
     "skip to main content",
     "skip to navigation",
@@ -60,6 +71,8 @@ _ADMONITION_SELECTORS = (
 )
 _CHROME_TAGS = frozenset({"nav", "header", "footer", "aside"})
 _CHROME_CLASSES = frozenset({"toc", "toolbar", "bottom-pagination"})
+_SIDEBAR_IDS = frozenset({"_side-toc-overall", "_side-toc-page"})
+_SIDEBAR_CLASSES = frozenset({"side-toc", "sidebar"})
 
 
 def estimate_tokens(text: str) -> int:
@@ -262,11 +275,59 @@ def _has_table_cells(table_node: Node) -> bool:
     return bool(table_node.query("th") or table_node.query("td"))
 
 
+def _is_main_html_doc(doc: JustHTML, html_path: Path) -> bool:
+    """Detect whether an HTML file is a main entry page whose in-body TOC should be kept."""
+    if html_path.name == "index.html":
+        return True
+
+    for meta in doc.query("meta"):
+        attrs = getattr(meta, "attrs", None) or {}
+        if (
+            str(attrs.get("name", "")).lower() == "page-role"
+            and "home" in str(attrs.get("content", "")).lower().split()
+        ):
+            return True
+
+    body = doc.query_one("body")
+    if body is not None:
+        body_attrs = getattr(body, "attrs", None) or {}
+        if "home" in str(body_attrs.get("class", "")).split():
+            return True
+
+    return doc.query_one(_DOCBOOK_MAIN_SELECTORS) is not None
+
+
+def _is_in_sidebar_or_chrome(node: Node, stop_at: Node) -> bool:
+    """Return True if `node` or an ancestor before `stop_at` is sidebar/chrome."""
+    curr: Node | None = node
+    while curr is not None and curr is not stop_at:
+        name = (getattr(curr, "name", "") or "").lower()
+        if name in _CHROME_TAGS:
+            return True
+        attrs = getattr(curr, "attrs", None) or {}
+        node_id = str(attrs.get("id", ""))
+        if node_id in _SIDEBAR_IDS:
+            return True
+        classes = set(str(attrs.get("class", "")).split())
+        if classes & _SIDEBAR_CLASSES:
+            return True
+        curr = getattr(curr, "parent", None)
+    return False
+
+
+def _has_inbody_toc_links(main: Node) -> bool:
+    """Return True if `main` contains an in-body TOC container with at least one link."""
+    for toc_node in main.query("#toc, .toc, .table-of-contents"):
+        if not _is_in_sidebar_or_chrome(toc_node, main) and toc_node.query("a[href]"):
+            return True
+    return False
+
+
 def _inspect_html(
     html_path: Path,
     only_md: bool = False,
-) -> tuple[int, int, int, int, int, int, list[AuditFinding]]:
-    """Return `(tokens, code_cnt, admon_cnt, table_cnt, row_cnt, heading_cnt, findings)`."""
+) -> tuple[int, int, int, int, int, int, bool, list[AuditFinding]]:
+    """Inspect HTML main content and return counts, main-TOC flag, and findings."""
     html_text = html_path.read_text(encoding="utf-8")
     html_tokens = estimate_tokens(html_text)
     doc = JustHTML(html_text, sanitize=False)
@@ -306,8 +367,18 @@ def _inspect_html(
         for h in main.query("h1, h2, h3, h4, h5, h6")
         if not _is_in_chrome(h, main) and h.to_text(strip=True)
     )
+    is_main_with_toc = _is_main_html_doc(doc, html_path) and _has_inbody_toc_links(main)
 
-    return html_tokens, code_count, admon_count, table_count, row_count, heading_count, findings
+    return (
+        html_tokens,
+        code_count,
+        admon_count,
+        table_count,
+        row_count,
+        heading_count,
+        is_main_with_toc,
+        findings,
+    )
 
 
 def _check_body_defects(
@@ -407,6 +478,7 @@ def _check_html_parity(
         html_tables,
         html_rows,
         html_headings,
+        is_main_with_toc,
         findings,
     ) = _inspect_html(html_path, only_md=only_md)
 
@@ -470,6 +542,19 @@ def _check_html_parity(
                 message=f"Heading loss: HTML has {html_headings} heading(s), Markdown has 0.",
                 file_path=str(md_path),
                 details={"html_count": html_headings, "md_count": md_headings},
+            )
+        )
+
+    if is_main_with_toc and _MD_LINK_RE.search(body_no_code) is None:
+        findings.append(
+            AuditFinding(
+                code="SILENT_LOSS_MAIN_TOC",
+                severity=Severity.WARNING,
+                message=(
+                    "Main HTML page had an in-body TOC, but generated Markdown contains "
+                    "no links (PR #842 / Issue #805)."
+                ),
+                file_path=str(md_path),
             )
         )
 
