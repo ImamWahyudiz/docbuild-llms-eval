@@ -60,6 +60,24 @@ uv run docbuild-eval audit /path/to/target/docs \
 Supported `-f/--format` values: `terminal`, `json`, `markdown`, `sarif`, `csv`, `junit`.  
 Useful flags: `--only-md` (skip `<link rel="alternate">` checks), `--strict` (exit non-zero on warnings), `--exclude <glob>`, `--json-out <path>`.
 
+Sample output (`uv run docbuild-eval audit tests/fixtures/docbook -f markdown`):
+
+```markdown
+# docbuild-llms-eval Audit Report
+
+- **Status:** PASS
+- **Target:** `tests/fixtures/docbook`
+- **Errors:** 0 | **Warnings:** 0 | **Info:** 0
+- **Index:** `tests/fixtures/docbook/llms.txt` (exists=True, entries=2, unique_urls=2, md_files=2, coverage=n/a)
+
+## Markdown Files
+
+| File | MD Tokens | HTML Tokens | Savings | Findings |
+| :--- | ---: | ---: | ---: | ---: |
+| `index.md` | 82 | - | - | 0 |
+| `rollback.md` | 77 | - | - | 0 |
+```
+
 ### Layer 2: `docbuild-eval mcp` (`docbuild-llms-mcp`)
 
 Start the read-only `FastMCP` server over a `docbuild` output tree:
@@ -103,6 +121,13 @@ uv run docbuild-eval bench /path/to/target/docs \
 
 Supported `-f/--format` values for `bench`: `terminal`, `json`, `markdown`, `csv`.
 
+The generated single-file HTML scorecard (`reports/scorecard.html`) includes:
+- **Composite AI-Readiness Grade (A–F)** and score (`0–100`) combining audit health and navigation accuracy.
+- **Audit vs. Navigation Breakdown** (coverage, error/warning/info counts, navigation pass rate, and average hops).
+- **Per-File Token Savings** comparing HTML vs. Markdown token counts.
+- **Silent-Loss & Metadata Alerts** highlighting any structural, TOC, or frontmatter findings.
+- **Per-Task Hop Trace** showing Hop 1 (`llms.txt`) and Hop 2 (MCP search fallback) selection for each benchmark question.
+
 ---
 
 ## Real-World SLES 16.1 Evaluation Highlights
@@ -122,6 +147,8 @@ See the full write-up in [SLES 16.1 Evaluation Report](docs/SLES16_EVAL_REPORT.m
 ## Project Docs
 
 - [SLES 16.1 Evaluation Report](docs/SLES16_EVAL_REPORT.md)
+- [Demo Walkthrough Script](docs/DEMO_SCRIPT.md)
+- [Hack Week 26 Close Report](docs/HACKWEEK_CLOSE_REPORT.md)
 - [Upstream `docbuild` PR & Epic #800 Research](docs/DOCBUILD_PR_RESEARCH.md)
 - [Contributor Guide](CONTRIBUTING.md)
 - [Product Requirements Document](docs/PRD.md)
