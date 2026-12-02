@@ -26,7 +26,7 @@ This document summarizes active pull requests and open sub-issues in `openSUSE/d
 
 ---
 
-### PR `#854` (Open 2026-12-02, `@masanta-s`, Fixes `#841`) — *Remove only the DC- prefix from DC file names*
+### PR `#854` (Merged 2026-12-02, `@masanta-s`, Fixes `#841`) — *Remove only the DC- prefix from DC file names*
 - **Link:** <https://github.com/openSUSE/docbuild/pull/854>
 - **Summary:** Replaces `str.lstrip("DC-")` with `str.removeprefix("DC-")` in `DeliverablePaths` and `DeliverableXMLView.basefile` so names like `DC-Container-guide` and `DC-Deployment` are not truncated to `ontainer-guide` / `eployment` in HTML/PDF/metadata paths.
 

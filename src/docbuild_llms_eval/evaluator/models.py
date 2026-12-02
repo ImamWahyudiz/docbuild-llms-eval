@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 
 class Severity(StrEnum):
@@ -82,21 +82,25 @@ class AuditReport(BaseModel):
             findings.extend(file_result.findings)
         return findings
 
+    @computed_field
     @property
     def error_count(self) -> int:
         """Total number of error-severity findings."""
         return sum(1 for f in self._all_findings() if f.severity == Severity.ERROR)
 
+    @computed_field
     @property
     def warning_count(self) -> int:
         """Total number of warning-severity findings."""
         return sum(1 for f in self._all_findings() if f.severity == Severity.WARNING)
 
+    @computed_field
     @property
     def info_count(self) -> int:
         """Total number of info-severity findings."""
         return sum(1 for f in self._all_findings() if f.severity == Severity.INFO)
 
+    @computed_field
     @property
     def passed(self) -> bool:
         """Return True when no error-severity findings were recorded."""

@@ -38,12 +38,19 @@ def _parse_export_specs(export_specs: tuple[str, ...]) -> list[tuple[OutputForma
                 f"Unknown export format {fmt_raw!r}; choose from {choices}.",
                 param_hint="'--export'",
             )
-        if not path_raw.strip():
+        cleaned_path = path_raw.strip()
+        if not cleaned_path:
             raise click.BadParameter(
                 f"Missing output path in --export {spec!r}.",
                 param_hint="'--export'",
             )
-        parsed.append((valid_names[fmt_key], Path(path_raw)))
+        out_path = Path(cleaned_path)
+        if out_path.is_dir():
+            raise click.BadParameter(
+                f"Export path {cleaned_path!r} is a directory.",
+                param_hint="'--export'",
+            )
+        parsed.append((valid_names[fmt_key], out_path))
     return parsed
 
 

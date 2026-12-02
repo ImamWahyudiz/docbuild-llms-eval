@@ -39,7 +39,7 @@ _GFM_TABLE_SEP_RE = compile(
 _GFM_TABLE_ROW_RE = compile(r"^[ \t]*(?:>[ \t]*)*\|.+\|[ \t]*$", MULTILINE)
 _MD_HEADING_RE = compile(r"^#{1,6}[ \t]+\S", MULTILINE)
 _EMPTY_HEADING_RE = compile(r"^#{1,6}[ \t]*$", MULTILINE)
-_MD_LINK_RE = compile(r"\[[^\]]+\]\([^)]+\)")
+_MD_LINK_RE = compile(r"(?<!!)\[[^\]]+\]\([^)]+\)")
 _DOCBOOK_MAIN_SELECTORS = ", ".join(
     (
         "article.documentation > section.set",
