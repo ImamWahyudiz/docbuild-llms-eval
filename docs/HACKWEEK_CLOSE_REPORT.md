@@ -19,7 +19,7 @@ Build an **AI-Readiness Evaluator & MCP Testbed (`docbuild-llms-eval`)** for [`o
 3. **Layer 3 — Agentic Navigation Benchmark & HTML Scorecard (`src/docbuild_llms_eval/benchmark/`):**
    - Evaluates ≤ 2-hop agent navigation (inflection-normalized, IDF-weighted Hop 1 matching + Hop 2 MCP search fallback) and generates a single-file HTML AI-Readiness Scorecard.
 4. **Verification Suite:**
-   - `44` offline `pytest` unit/regression tests passing across DocBook, Antora, and broken fixtures, plus clean `ruff check` and `ruff format --check`.
+   - `42` offline `pytest` unit/regression tests passing across DocBook, Antora, and broken fixtures, plus clean `ruff check` and `ruff format --check`.
 
 ### Real-World SLES 16.1 Evaluation Results
 Evaluated a full 4-deliverable SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-os-identification`, `DC-SLES-klp`, `DC-SLES-ansible-roles`) from `openSUSE/docbuild` `0.32.0` (`main` @ `52df7b727`):

@@ -14,7 +14,6 @@ venv/
 # Caches & test artifacts
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
 .coverage
 htmlcov/
 
@@ -22,18 +21,11 @@ htmlcov/
 .env
 .env.*
 
-# Generated benchmark/evaluation reports & temp exports
+# Generated benchmark/evaluation reports
 reports/
-*.sarif
-junit*.xml
-*.log
-*.bak
 
 # OS & editors
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
