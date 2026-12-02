@@ -17,12 +17,27 @@ We evaluated a full 4-deliverable SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-
 
 ---
 
-## 2. Test Environment & Build
+## 2. Why Findings Increased Across Retests
+
+The jump from `27` errors (`0.31.0`) to `75` errors (`0.32.0`) is **not** a regression from PR `#855`/`#842`/`#851` — it is caused by `docbuild`'s `open("llms.txt", "a")` append-without-reset behavior (`#856`) across consecutive runs:
+
+| Run | `docbuild` Baseline | Deliverables / Runs | H1 Headers | `llms.txt` Entries | `LLMS_DUPLICATE_URL` | `MD_RAW_CATEGORY_ID` |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: |
+| 1 | `0.31.0` (`d162ff4c7`) — `build llms` | 2 deliverables, clean `docs/` | 2 | 4 (4 unique) | 0 | 0 |
+| 2 | `0.31.0` (`d162ff4c7`) — `build run` | 4 deliverables, clean `docs/` | 4 | 39 (12 unique) | 27 | 12 |
+| 3 | `0.32.0` (`52df7b727`) — `build run` | 4 deliverables, **re-run without deleting `docs/llms.txt`** | 8 | 87 (12 unique) | 75 | **0** *(fixed by `#855`)* |
+
+- **What actually improved in `0.32.0`:** PR `#855` fixed all `12` `MD_RAW_CATEGORY_ID` warnings (now `0` findings on all `12` `.md` files).
+- **Why errors increased (`27` → `75`):** Re-running `build run` on the same target appended another `4` H1 sections (`4 + 4 = 8`) and `48` entries (`39 + 48 = 87` total for `12` unique URLs), turning `27` duplicates into `75` and multiplying the `LLMS_EMPTY_TITLE` (`10` → `29`) and `LLMS_NOISE_ENTRY` (`14` → `58`) counts accordingly.
+
+---
+
+## 3. Test Environment & Build
 
 - **OS:** openSUSE Tumbleweed (`20261127`)
 - **DocBook / DAPS:** `geekodoc-2.3.1.1-44.1.noarch` (`Documentation:Tools`), `daps-4.0~beta19-1.1.noarch`
 - **`openSUSE/docbuild`:** `0.32.0` (`main` @ `52df7b727`, including PR `#833`, PR `#842`, PR `#851`, PR `#854`, PR `#855`)
-- **`docbuild-llms-eval`:** `main` @ `3faa434` (PR `#24`, `feat/multi-format-and-pr842`)
+- **`docbuild-llms-eval`:** `main` @ `6b5a736` (PR `#24` & PR `#26`)
 - **Build Command & Timing:**
   ```bash
   docbuild --env-config etc/docbuild/env.quickstart.toml build run sles/16.1/en-us
@@ -31,7 +46,7 @@ We evaluated a full 4-deliverable SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-
 
 ---
 
-## 3. Layer 1 Audit Results (`docbuild-eval audit`)
+## 4. Layer 1 Audit Results (`docbuild-eval audit`)
 
 ```bash
 docbuild-eval audit ~/Documents/docbuild/target/docs \
@@ -67,9 +82,9 @@ docbuild-eval audit ~/Documents/docbuild/target/docs \
 
 ---
 
-## 4. Upstream `openSUSE/docbuild` Findings & Filed Issues
+## 5. Upstream `openSUSE/docbuild` Findings & Filed Issues
 
-*(Summarizes the upstream-actionable findings from the 163 total findings reported in Section 3.)*
+*(Summarizes the upstream-actionable findings from the 163 total findings reported in Section 4.)*
 
 | Finding | Count | Severity | Upstream Status |
 | :--- | ---: | :--- | :--- |
@@ -81,7 +96,7 @@ docbuild-eval audit ~/Documents/docbuild/target/docs \
 
 ---
 
-## 5. Layer 3 Benchmark Results (`docbuild-eval bench`)
+## 6. Layer 3 Benchmark Results (`docbuild-eval bench`)
 
 ```bash
 docbuild-eval bench ~/Documents/docbuild/target/docs \
@@ -96,7 +111,7 @@ docbuild-eval bench ~/Documents/docbuild/target/docs \
 | **Composite Score** | `50.0 / 100` |
 | **Navigation Accuracy** | `100.0%` (3/3 tasks passed) |
 | **Avg Hops** | `1.00` |
-| **Avg Token Savings** | `68.4%` *(all 12 files including `doc-gfdl-license.md`; the 8 non-license files in Section 3 average `81.9%`)* |
+| **Avg Token Savings** | `68.4%` *(all 12 files including `doc-gfdl-license.md`; the 8 non-license files in Section 4 average `81.9%`)* |
 
 | Task ID | Passed | Hops | Expected Doc | Selected Doc |
 | :--- | :---: | ---: | :--- | :--- |
@@ -106,7 +121,7 @@ docbuild-eval bench ~/Documents/docbuild/target/docs \
 
 ---
 
-## 6. Recommendations for `openSUSE/docbuild#800`
+## 7. Recommendations for `openSUSE/docbuild#800`
 
 1. **Scope `generate_llmstxt()` per deliverable** (`#856`) so multi-deliverable `build run` does not rescan sibling deliverables' HTML directories, overwrite their frontmatter `categories`, or append duplicate `llms.txt` headers/entries.
 2. **Exclude or sanitize auxiliary pages** (`#857`): skip `doc-gfdl-license.html` (~20.4k tokens across 4 deliverables) and `rh-*.html` redirect stubs by default, or fall back cleanly when `<title>` has an empty prefix before `|`.
