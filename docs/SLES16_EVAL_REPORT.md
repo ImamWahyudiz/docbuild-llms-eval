@@ -94,7 +94,7 @@ docbuild-eval bench ~/Documents/docbuild/target/docs \
 | **Composite Score** | `50.0 / 100` |
 | **Navigation Accuracy** | `100.0%` (3/3 tasks passed) |
 | **Avg Hops** | `1.00` |
-| **Avg Token Savings** | `68.4%` |
+| **Avg Token Savings** | `68.4%` *(all 12 files including `doc-gfdl-license.md`; the 8 non-license files in Section 3 average `81.9%`)* |
 
 | Task ID | Passed | Hops | Expected Doc | Selected Doc |
 | :--- | :---: | ---: | :--- | :--- |
