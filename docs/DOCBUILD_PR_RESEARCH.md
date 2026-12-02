@@ -48,7 +48,7 @@ This document summarizes active pull requests and open sub-issues in `openSUSE/d
 
 ---
 
-### PR `#833` (Open, `@ImamWahyudiz`) — *feat(llms): allow adjusting Markdown output directories via `paths.llms_result_dir_dyn`*
+### PR `#833` (Merged 2026-12-02, `@ImamWahyudiz`) — *feat(llms): allow adjusting Markdown output directories via `paths.llms_result_dir_dyn`*
 - **Link:** <https://github.com/openSUSE/docbuild/pull/833> (Closes `#819`)
 - **Key changes:**
   - Adds `paths.llms_result_dir_dyn` (default `None`) supporting `{{lang}}`, `{{product}}`, `{{docset}}`, and `{{deliverable}}` placeholders in both `docbuild build run` and `docbuild build llms`.

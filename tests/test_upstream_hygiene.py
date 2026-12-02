@@ -7,7 +7,7 @@ from pathlib import Path
 def test_upstream_hygiene() -> None:
     """Scan evaluator source files for forbidden upstream dependencies."""
     evaluator_dir = Path("src/docbuild_llms_eval/evaluator")
-    forbidden = {"fastmcp", "mcp", "openai", "anthropic", "google"}
+    forbidden = {"fastmcp", "mcp", "jinja2", "openai", "anthropic", "google"}
 
     for py_file in evaluator_dir.glob("**/*.py"):
         tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))

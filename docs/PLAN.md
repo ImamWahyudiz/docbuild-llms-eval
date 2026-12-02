@@ -5,40 +5,36 @@
 
 ---
 
-## Day 1 (Mon, Nov 30) — Setup, Real Data, PR Research & Layer 1 Index Audit
+## Day 1 (Mon, Nov 30) — Setup, Real Data, PR Research & Layer 1 Index Audit *(Completed)*
 - **Completed:**
   - Posted Hack Week 26 project page and coordinated with `@tomschr` on `openSUSE/docbuild#800`.
   - Set up `uv` workspace and built real SLES 16.1 HTML + Markdown + `llms.txt` deliverables (`DC-SLE-os-identification`, `DC-SLES-ansible-roles`) via `docbuild` Quickstart (and identified the `en/DC-*` `<subdir>en</subdir>` Quickstart config mismatch).
   - Researched active `docbuild` PRs (`#831`, `#833`, `#818`) and epic `#800` sub-issues (`#804`, `#805`, `#828`) in [docs/DOCBUILD_PR_RESEARCH.md](DOCBUILD_PR_RESEARCH.md).
-  - Created offline fixtures (`tests/fixtures/{docbook,antora,broken}/`), Layer 1 Pydantic models (`evaluator/models.py`), `llms.txt` index auditor (`evaluator/index_audit.py`), and `tests/test_index_audit.py` (9/9 tests passing, verified against real SLES 16.1 output).
-- **Remaining (Day 1 → Day 2 transition):**
-  - `src/docbuild_llms_eval/evaluator/content_audit.py`: HTML → MD silent-loss detection (code blocks, admonitions, tables, heading hierarchy), leaked `DOCBUILDMDIMG\d+END` / `DOCBUILDMDTBL\d+END` tokens, Issue `#828` Cloudnative checks, Issue `#804`/`#805` JSON-LD & empty-body checks, and deterministic token savings.
-  - Wire `docbuild-eval audit <target_dir> [--html-dir ...] [--json-out ...] [--strict]` in `cli.py` with `rich` output + unit tests.
+  - Created offline fixtures (`tests/fixtures/{docbook,antora,broken}/`), Layer 1 Pydantic models (`evaluator/models.py`), `llms.txt` index auditor (`evaluator/index_audit.py`), `content_audit.py`, and `docbuild-eval audit` CLI.
 
-## Day 2 (Tue, Dec 1) — Layer 2 Mini MCP Server & Layer 3 Benchmark + HTML Scorecard
+## Day 2 (Tue, Dec 1) — Layer 2 Mini MCP Server & Layer 3 Benchmark + HTML Scorecard *(Completed)*
 - **Layer 2 (`mcp_server/`):**
-  - Implement `list_deliverables`, `get_llms_index`, `read_doc_markdown` (with `Path.resolve()` root-containment check), and `search_docs` in `src/docbuild_llms_eval/mcp_server/server.py`.
-  - Wire `docbuild-eval mcp --root <dir>` in `cli.py` and add `tests/test_mcp_server.py` (including path-traversal and symlink-escape tests).
+  - Implemented `list_deliverables`, `get_llms_index`, `read_doc_markdown` (with `Path.resolve()` root-containment check), and `search_docs` in `src/docbuild_llms_eval/mcp_server/server.py`.
+  - Wired `docbuild-eval mcp --root <dir>` and `docbuild-llms-mcp` with `tests/test_mcp_server.py` (including path-traversal and symlink-escape tests).
 - **Layer 3 (`benchmark/`):**
-  - `src/docbuild_llms_eval/benchmark/tasks.py`: YAML/JSON Q&A benchmark schema + sample question suite for our fixtures and SLES 16.1 deliverables.
-  - `src/docbuild_llms_eval/benchmark/runner.py`: deterministic offline navigation evaluator (scores `llms.txt` description matchability and hop count <= 2) + optional live-LLM mode.
-  - `src/docbuild_llms_eval/benchmark/scorecard.py` + Jinja2 template: single-file HTML AI-Readiness Scorecard (A–F grade, token savings, silent-loss alerts, navigation accuracy).
-  - Wire `docbuild-eval bench` in `cli.py` and add unit tests.
+  - Implemented `src/docbuild_llms_eval/benchmark/tasks.py`, `runner.py` (deterministic offline navigation evaluator with Hop 1 `llms.txt` + Hop 2 MCP search fallback), and `scorecard.py` + Jinja2 HTML scorecard template.
+  - Wired `docbuild-eval bench` in `cli.py` and added unit tests.
 
-## Day 3 (Wed, Dec 2) — Bug Fixing, Real-Data Stress Testing & Upstream Readiness
+## Day 3 (Wed, Dec 2) — Bug Fixing, Real-Data Stress Testing & Upstream Readiness *(Completed)*
 - **Stress Testing & Bug Fixes:**
-  - Run `docbuild-eval audit`, `docbuild-llms-mcp`, and `docbuild-eval bench` end-to-end against the real SLES 16.1 deliverables (`~/Documents/docbuild/target`) and edge-case fixtures; fix all discovered bugs.
+  - Ran `docbuild-eval audit`, `docbuild-llms-mcp`, and `docbuild-eval bench` end-to-end against the real 4-deliverable SLES 16.1 build (`~/Documents/docbuild/target`), fixed discovered edge cases, added multi-format exports (`json`, `markdown`, `sarif`, `junit`, `csv`), PR `#842` main-page TOC checks, and inflection/IDF Hop 1 scoring.
+  - Filed upstream issues [`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856) and [`openSUSE/docbuild#857`](https://github.com/openSUSE/docbuild/issues/857).
 - **Upstream Readiness:**
-  - Run `docbuild-upstream-reviewer` checks on `evaluator/` to confirm zero MCP/LLM imports and clean alignment with `docbuild` PRs `#831`, `#833`, `#818`.
-  - Verify full `uv run pytest`, `uv run ruff check`, and `uv run ruff format --check` pass cleanly.
+  - Verified zero MCP/LLM imports in `evaluator/` via `tests/test_upstream_hygiene.py`.
+  - Verified full `uv run pytest` (42 passed), `uv run ruff check`, and `uv run ruff format --check` pass cleanly.
 
-## Day 4 (Thu, Dec 3) — Documentation, Evaluation Report & Hack Week Close Prep
+## Day 4 (Thu, Dec 3) — Documentation, Evaluation Report & Hack Week Close Prep *(Completed)*
 - **Documentation:**
-  - Update `README.md` with real CLI output examples, MCP setup instructions, and HTML scorecard snippets.
+  - Updated `README.md` with multi-format CLI/MCP usage, sample `audit` output, HTML scorecard breakdown, and SLES 16.1 highlights.
 - **Evaluation Report & Upstream Sharing:**
-  - Write a concise evaluation report summarizing real `docbuild` SLES 16.1 findings (duplicate `llms.txt` append entries, empty `rh-*` titles, raw `cat.*` frontmatter IDs, and the Quickstart `<subdir>en</subdir>` fix) to share on `openSUSE/docbuild#800`.
+  - Wrote [docs/SLES16_EVAL_REPORT.md](SLES16_EVAL_REPORT.md) summarizing the 4-deliverable SLES 16.1 findings and filed upstream issues (`#856`, `#857`).
 - **Presentation & Hack Week Close Report:**
-  - Prepare the 1–2 minute demo walkthrough script, slides/talking points, and Hack Week 26 close report.
+  - Prepared the 2-minute demo walkthrough script and 5-slide outline in [docs/DEMO_SCRIPT.md](DEMO_SCRIPT.md) and the Hack Week 26 close report + `#800` comment in [docs/HACKWEEK_CLOSE_REPORT.md](HACKWEEK_CLOSE_REPORT.md).
 
 ## Day 5 (Fri, Dec 4) — Buffer & Final Hack Week Demo / Submission
 - Finalize demo recording, post final results on the Hack Week 26 project page, and share Layer 1 findings on `openSUSE/docbuild#800`.
@@ -65,20 +61,20 @@ uv run ruff check && uv run ruff format --check
 - **`src/docbuild_llms_eval/evaluator/` (Layer 1)** must stay **100% deterministic, offline, and free of `fastmcp`, `mcp`, or LLM SDK imports** so it can be upstreamed cleanly to [`openSUSE/docbuild#800`](https://github.com/openSUSE/docbuild/issues/800).
 - See [AGENTS.md](../AGENTS.md) for conventions, [PRD.md](PRD.md) for full requirements, and [DOCBUILD_PR_RESEARCH.md](DOCBUILD_PR_RESEARCH.md) for alignment with active `docbuild` PRs (`#831`, `#833`, `#818`).
 
-### 3. Open GitHub Milestones & Issues
-- **[Milestone 1: Day 1–2 Core Development](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/1)**
+### 3. GitHub Milestones & Issues
+- **[Milestone 1: Day 1–2 Core Development](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/1)** *(Completed)*
   - `#1` (Closed) — Layer 1 Fixtures, Models & Index Audit
   - `#2` (Closed) — Layer 1 Silent-Loss & Content Audit + `audit` CLI
   - `#3` (Closed) — Layer 2 Read-Only `FastMCP` Server + `mcp` CLI
-  - `#4` — Layer 3 Navigation Benchmark & HTML Scorecard *(implemented, pending final review)*
-- **[Milestone 2: Day 3 Bug Fixing, Testing & Upstream Readiness](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/2)**
-  - `#5` — End-to-End Real-Data Stress Test (SLES 16.1) Tracker
+  - `#4` (Completed) — Layer 3 Navigation Benchmark & HTML Scorecard
+- **[Milestone 2: Day 3 Bug Fixing, Testing & Upstream Readiness](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/2)** *(Completed via PRs `#15`, `#16`, `#24`)*
+  - `#5` — End-to-End Real-Data Stress Test (SLES 16.1) Tracker *(report in [docs/SLES16_EVAL_REPORT.md](SLES16_EVAL_REPORT.md))*
   - `#6` — Layer 1 Upstream Readiness Audit for `openSUSE/docbuild#800`
-  - `#8` (`bug`, `help wanted`) — PR `#833` non-mirrored HTML→MD pairing, route prefixes & root containment
-  - `#9` (`bug`, `help wanted`) — Blockquote code-block regex, GFM table regex & Antora/DAPS DOM scoping
-  - `#10` (`bug`, `good first issue`) — MCP `#fragment` stripping, leading-`/` path safety & `search_docs`
-  - `#11` (`bug`, `help wanted`) — Benchmark Hop 1 `docs/` relative paths, suffix matching & scoring
-  - `#12` (`enhancement`, `help wanted`) — Close Layer 1 PRD & PR `#831`/`#804` spec gaps
-  - `#13` (`enhancement`, `good first issue`) — Upgrade DocBook/Antora fixtures & add missing unit tests
-- **[Milestone 3: Day 4 Documentation, Report & Hack Week Close](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/3)**
+  - `#8` — PR `#833` non-mirrored HTML→MD pairing, route prefixes & root containment
+  - `#9` — Blockquote code-block regex, GFM table regex & Antora/DAPS DOM scoping
+  - `#10` — MCP `#fragment` stripping, leading-`/` path safety & `search_docs`
+  - `#11` — Benchmark Hop 1 `docs/` relative paths, suffix matching & scoring
+  - `#12` — Close Layer 1 PRD & PR `#831`/`#804` spec gaps
+  - `#13` — Upgrade DocBook/Antora fixtures & add missing unit tests
+- **[Milestone 3: Day 4 Documentation, Report & Hack Week Close](https://github.com/ImamWahyudiz/docbuild-llms-eval/milestone/3)** *(Day 4 ready for PR; Day 5 demo/submission)*
   - `#7` — Polish Documentation, Evaluation Report & Hack Week 26 Demo/Close Report
