@@ -37,3 +37,9 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Local drafts & internal planning docs
+docs/DEMO_SCRIPT.md
+docs/HACKWEEK_CLOSE_REPORT.md
+docs/PLAN.md
+docs/PRD.md
