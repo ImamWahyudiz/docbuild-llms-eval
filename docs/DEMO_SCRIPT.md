@@ -51,7 +51,7 @@
 ### `1:45–2:00` — Upstream Impact & Next Steps
 - **Show:** `docs/SLES16_EVAL_REPORT.md` and `tests/test_upstream_hygiene.py`.
 - **Say:**
-  > "Every check in `evaluator/` has zero MCP or LLM SDK imports, verified by automated hygiene tests and 42 offline pytest cases. We've already filed `#856` and `#857` upstream and verified PRs `#842` and `#851`. Next step: upstream Layer 1 into `openSUSE/docbuild/tools/` under epic `#800` as a build/CI quality gate."
+  > "Every check in `evaluator/` has zero MCP or LLM SDK imports, verified by automated hygiene tests and 44 offline pytest cases. We've already filed `#856` and `#857` upstream and verified PRs `#842` and `#851`. Next step: upstream Layer 1 into `openSUSE/docbuild/tools/` under epic `#800` as a build/CI quality gate."
 
 ---
 
