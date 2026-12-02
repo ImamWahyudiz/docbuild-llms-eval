@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -49,16 +50,37 @@ _STOPWORDS = frozenset(
 _WORD_RE = re.compile(r"[a-z0-9][a-z0-9._/-]*")
 
 
+def _normalize_token(tok: str) -> str:
+    """Apply lightweight English inflection normalization for offline matching."""
+    if len(tok) <= 3:
+        return tok
+    if tok.endswith("ies") and len(tok) > 4:
+        return tok[:-3] + "y"
+    if tok.endswith("ing") and len(tok) > 5:
+        return tok[:-3]
+    if tok.endswith("ed") and len(tok) > 4:
+        return tok[:-2]
+    if tok.endswith(("sses", "shes", "ches", "xes", "zes")) and len(tok) > 4:
+        return tok[:-2]
+    if tok.endswith("s") and not tok.endswith(("ss", "us", "is")) and len(tok) > 3:
+        return tok[:-1]
+    return tok
+
+
 def _tokenize(text: str) -> set[str]:
-    """Extract lowercase non-stopword tokens (splitting compound identifiers too)."""
+    """Extract normalized lowercase non-stopword tokens (splitting compound identifiers too)."""
     raw_tokens = _WORD_RE.findall(text.lower())
     tokens: set[str] = set()
     for tok in raw_tokens:
         if tok not in _STOPWORDS:
-            tokens.add(tok)
+            norm = _normalize_token(tok)
+            if norm not in _STOPWORDS:
+                tokens.add(norm)
         for sub in re.split(r"[-_./]", tok):
             if len(sub) > 1 and sub not in _STOPWORDS:
-                tokens.add(sub)
+                norm_sub = _normalize_token(sub)
+                if norm_sub not in _STOPWORDS:
+                    tokens.add(norm_sub)
     return tokens
 
 
@@ -119,14 +141,31 @@ def evaluate_task(task: BenchmarkTask, store: DocsStore) -> TaskResult:
     except (FileNotFoundError, ValueError):
         entries = []
 
-    best_entry_url: str | None = None
-    best_entry_score = 0
+    # Compute IDF weights across deduplicated llms.txt entries so generic product
+    # terms (e.g. "suse", "linux") do not outweigh specific topic terms.
+    entry_token_pairs: list[tuple[str, set[str]]] = []
+    unique_doc_tokens: dict[str, set[str]] = {}
     for entry in entries:
         entry_text = f"{entry.title} {entry.description or ''} {entry.url}"
-        overlap = len(q_tokens & _tokenize(entry_text))
-        if overlap > best_entry_score:
-            best_entry_score = overlap
-            best_entry_url = entry.url
+        toks = _tokenize(entry_text)
+        entry_token_pairs.append((entry.url, toks))
+        doc_key = _normalize_doc_ref(entry.url)
+        unique_doc_tokens.setdefault(doc_key, set()).update(toks)
+
+    n_docs = len(unique_doc_tokens)
+    df: dict[str, int] = {}
+    for doc_toks in unique_doc_tokens.values():
+        for tok in doc_toks:
+            df[tok] = df.get(tok, 0) + 1
+
+    best_entry_url: str | None = None
+    best_entry_score = 0.0
+    for entry_url, entry_toks in entry_token_pairs:
+        overlap = q_tokens & entry_toks
+        score = sum(math.log((n_docs + 1) / (df.get(t, 0) + 1)) + 1.0 for t in overlap)
+        if score > best_entry_score:
+            best_entry_score = score
+            best_entry_url = entry_url
 
     if best_entry_url is not None and _matches_expected(best_entry_url, task.expected_doc):
         selected_doc = _resolve_llms_entry_for_store(best_entry_url, deliverable, store)

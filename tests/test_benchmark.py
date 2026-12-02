@@ -4,6 +4,8 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from docbuild_llms_eval.benchmark import (
+    BenchmarkSuite,
+    BenchmarkTask,
     load_benchmark_suite,
     render_scorecard,
     run_benchmark,
@@ -55,3 +57,41 @@ def test_cli_bench_generates_scorecard_and_json(tmp_path: Path) -> None:
     assert out_html.exists() and out_json.exists()
     data = json.loads(out_json.read_text(encoding="utf-8"))
     assert data["grade"] in {"A", "B"}
+
+
+def test_hop1_stemming_and_idf_tiebreak(tmp_path: Path) -> None:
+    """Verify inflection normalization + IDF weighting routes SLES OS ID in 1 hop."""
+    (tmp_path / "SLES-ansible-roles").mkdir()
+    (tmp_path / "SLE-os-identification").mkdir()
+    (tmp_path / "SLES-ansible-roles" / "index.md").write_text(
+        "---\ntitle: Ansible\n---\n\n# Ansible\n\nSystem roles.\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "SLE-os-identification" / "index.md").write_text(
+        "---\ntitle: OS ID\n---\n\n# OS ID\n\nIdentify SUSE Linux.\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "llms.txt").write_text(
+        "# SLES\n\n> Docs\n\n## Files\n\n"
+        "- [Ansible Linux System Roles | SUSE Linux Enterprise Server 16.1]"
+        "(SLES-ansible-roles/index.md)\n"
+        "- [Identifying Operating Systems in SUSE Linux | SUSE Linux]"
+        "(SLE-os-identification/index.md)\n",
+        encoding="utf-8",
+    )
+
+    suite = BenchmarkSuite(
+        name="Stemming + IDF",
+        tasks=[
+            BenchmarkTask(
+                id="sles-os-id",
+                question="How do I identify the operating system in SUSE Linux?",
+                expected_doc="SLE-os-identification/index.md",
+                required_facts=["SUSE Linux"],
+            )
+        ],
+    )
+    report = run_benchmark(tmp_path, suite)
+    assert report.task_results[0].passed is True
+    assert report.task_results[0].hops == 1
+    assert report.task_results[0].selected_doc == "SLE-os-identification/index.md"
