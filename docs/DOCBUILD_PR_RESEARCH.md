@@ -1,13 +1,36 @@
 # `openSUSE/docbuild` PR & Epic `#800` Future-Proofing Research
 
-**Date:** November 30, 2026
+**Date:** December 2, 2026
 **Reference Epic:** [`openSUSE/docbuild#800` — Epic: LLMS Markdown Requirements](https://github.com/openSUSE/docbuild/issues/800)
 
 This document summarizes active pull requests and open sub-issues in `openSUSE/docbuild` related to `llms.txt` and HTML → Markdown generation, and captures the concrete design requirements for `docbuild-llms-eval` so that our evaluator (Layer 1), MCP server (Layer 2), and benchmark (Layer 3) remain compatible and catch real-world issues.
 
 ---
 
-## 1. Open Pull Requests Affecting `llms` Output
+## 1. Pull Requests Affecting `llms` Output
+
+### PR `#842` (Merged 2026-12-02, `@sushant-suse`, Closes `#805`) — *feat(llms): preserve TOC only on main HTML pages*
+- **Link:** <https://github.com/openSUSE/docbuild/pull/842>
+- **Key changes:**
+  - Parameterizes `DocBookHTMLCleaner` and `AntoraHTMLCleaner` with `keep_toc: bool = False`.
+  - Detects main HTML entry pages via `index.html`, `<subdeliverable>` / `basefile` / `rootid` / `<prebuilt>` entry names, and DOM heuristics (`is_main_html_doc`: `article.documentation > section|div.(set|book|article)` for DocBook/DAPS, and `meta[name="page-role"]` / `body.home` for Antora).
+  - Preserves in-body TOCs (`#toc`, `.toc`, `.table-of-contents`) on main entry pages for agent routing while unconditionally stripping navigation sidebars (`nav`, `aside`, `#_side-toc-overall`, `#_side-toc-page`, `.side-toc`, `.sidebar`) and stripping TOCs on non-main pages.
+- **Implications for `docbuild-llms-eval`:**
+  - **Implemented `SILENT_LOSS_MAIN_TOC`:** Layer 1 (`content_audit.py`) detects main HTML pages that contain an in-body TOC with links and warns if the generated Markdown contains no links, while allowing non-main pages to strip their TOC without warning.
+
+---
+
+### PR `#851` (Merged 2026-12-02, `@tomschr`) — *Fix Portal Config for Quickstart Guide*
+- **Link:** <https://github.com/openSUSE/docbuild/pull/851>
+- **Summary:** Fixes missing `DC-*` deliverable config in `etc/docbuild/config.d/sles/16.1.xml` reported during `#800` testing.
+
+---
+
+### PR `#854` (Open 2026-12-02, `@masanta-s`, Fixes `#841`) — *Remove only the DC- prefix from DC file names*
+- **Link:** <https://github.com/openSUSE/docbuild/pull/854>
+- **Summary:** Replaces `str.lstrip("DC-")` with `str.removeprefix("DC-")` in `DeliverablePaths` and `DeliverableXMLView.basefile` so names like `DC-Container-guide` and `DC-Deployment` are not truncated to `ontainer-guide` / `eployment` in HTML/PDF/metadata paths.
+
+---
 
 ### PR `#831` (DRAFT, `@tomschr`) — *Fix `#808`: Generate Markdown anchors and links*
 - **Link:** <https://github.com/openSUSE/docbuild/pull/831>
@@ -83,6 +106,7 @@ This document summarizes active pull requests and open sub-issues in `openSUSE/d
 
 | Check / Capability | Source | Target Layer |
 | :--- | :--- | :--- |
+| Preserve in-body TOC links on main HTML pages (`SILENT_LOSS_MAIN_TOC`) | PR `#842`, Issue `#805` | Layer 1 |
 | Whitelist intentional `<a id="...">` anchors; validate `.md#fragment` links | PR `#831` | Layer 1 |
 | Support non-mirrored `.md` paths via `<link rel="alternate">` / `llms.txt` | PR `#833` | Layer 1 |
 | Handle symlinks cleanly (no double-count, flag dangling, `resolve()` containment) | PR `#818` | Layer 1 & Layer 2 |

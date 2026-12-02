@@ -137,3 +137,60 @@ def test_silent_loss_table_rows_detected(tmp_path: Path) -> None:
     report = audit_directory(tmp_path, html_dir=tmp_path)
     file_codes = {f.code for fr in report.file_results for f in fr.findings}
     assert "SILENT_LOSS_TABLE_ROWS" in file_codes
+
+
+def test_pr842_main_page_toc_preservation_and_part_stripping(tmp_path: Path) -> None:
+    """Verify PR #842 main-page TOC preservation vs. non-main page TOC stripping."""
+    (tmp_path / "book-deploy.html").write_text(
+        "<html><head><meta name='generator' content='DAPS 4.0'></head>"
+        "<body><main id='_content'><article class='documentation'>"
+        "<section class='book'><h1>Deployment</h1>"
+        "<div class='toc'><ul><li><a href='cha-install.html'>Install</a></li></ul></div>"
+        "</section></article></main></body></html>",
+        encoding="utf-8",
+    )
+    (tmp_path / "book-deploy.md").write_text(
+        "---\ntitle: Deployment\n---\n\n# Deployment\n\n[Install](cha-install.md)\n",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "index.html").write_text(
+        "<html><head><meta name='generator' content='Antora 3.2.2'>"
+        "<meta name='page-role' content='home'></head>"
+        "<body><article class='doc'><h1>Home</h1>"
+        "<div id='toc' class='toc'><a href='#start'>Start</a></div>"
+        "<h2 id='start'>Start</h2></article></body></html>",
+        encoding="utf-8",
+    )
+    (tmp_path / "index.md").write_text(
+        "---\ntitle: Home\n---\n\n# Home\n\n## Start\n\nPlain text with no links.\n",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "part-prep.html").write_text(
+        "<html><head><meta name='generator' content='DAPS 4.0'></head>"
+        "<body><main id='_content'><article class='documentation'>"
+        "<div class='part'><h1>Part I</h1>"
+        "<div class='toc'><ul><li><a href='cha-plan.html'>Plan</a></li></ul></div>"
+        "</div></article></main></body></html>",
+        encoding="utf-8",
+    )
+    (tmp_path / "part-prep.md").write_text(
+        "---\ntitle: Part I\n---\n\n# Part I\n\nOverview without TOC links.\n",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "llms.txt").write_text(
+        "# Doc\n\n> Summary\n\n## Files\n\n"
+        "- [Deploy](book-deploy.md)\n"
+        "- [Home](index.md)\n"
+        "- [Part I](part-prep.md)\n",
+        encoding="utf-8",
+    )
+
+    report = audit_directory(tmp_path, html_dir=tmp_path, only_md=True)
+    by_name = {Path(fr.md_path).name: {f.code for f in fr.findings} for fr in report.file_results}
+
+    assert "SILENT_LOSS_MAIN_TOC" not in by_name["book-deploy.md"]
+    assert "SILENT_LOSS_MAIN_TOC" in by_name["index.md"]
+    assert "SILENT_LOSS_MAIN_TOC" not in by_name["part-prep.md"]

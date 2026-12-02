@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import sys
 from pathlib import Path
 
@@ -10,75 +12,39 @@ from rich.console import Console
 from rich.table import Table
 
 from docbuild_llms_eval import __version__
-from docbuild_llms_eval.evaluator import AuditReport, Severity, audit_directory
+from docbuild_llms_eval.evaluator import (
+    OutputFormat,
+    audit_directory,
+    format_audit_report,
+    render_terminal_report,
+)
 
 
-def _render_audit_report(report: AuditReport, console: Console) -> None:
-    """Render a Rich terminal summary for a Layer 1 audit report."""
-    idx = report.index_result
-    if idx is not None:
-        cov = f"{idx.html_to_md_coverage:.1f}%" if idx.html_to_md_coverage is not None else "n/a"
-        console.print(
-            f"[bold]Index:[/bold] {idx.llms_txt_path} "
-            f"(exists={idx.exists}, entries={len(idx.entries)}, "
-            f"unique_urls={idx.unique_urls}, md_files={idx.total_md_files}, coverage={cov})"
-        )
-
-    if report.file_results:
-        file_table = Table(title="Markdown Files")
-        file_table.add_column("File", overflow="fold")
-        file_table.add_column("MD Tokens", justify="right")
-        file_table.add_column("HTML Tokens", justify="right")
-        file_table.add_column("Savings", justify="right")
-        file_table.add_column("Findings", justify="right")
-
-        target_root = Path(report.target_dir)
-        for fr in report.file_results:
-            try:
-                rel = str(Path(fr.md_path).relative_to(target_root))
-            except ValueError:
-                rel = fr.md_path
-            html_tok = str(fr.html_tokens) if fr.html_tokens is not None else "-"
-            sav = f"{fr.token_savings_pct:.1f}%" if fr.token_savings_pct is not None else "-"
-            file_table.add_row(rel, str(fr.md_tokens), html_tok, sav, str(len(fr.findings)))
-        console.print(file_table)
-
-    all_findings = []
-    if idx is not None:
-        all_findings.extend(idx.findings)
-    for fr in report.file_results:
-        all_findings.extend(fr.findings)
-
-    if all_findings:
-        find_table = Table(title="Audit Findings")
-        find_table.add_column("Severity")
-        find_table.add_column("Code")
-        find_table.add_column("Location", overflow="fold")
-        find_table.add_column("Message", overflow="fold")
-
-        for finding in all_findings:
-            style = {
-                Severity.ERROR: "red",
-                Severity.WARNING: "yellow",
-                Severity.INFO: "cyan",
-            }[finding.severity]
-            loc = finding.file_path or "-"
-            if finding.line is not None:
-                loc = f"{loc}:{finding.line}"
-            find_table.add_row(
-                f"[{style}]{finding.severity.value.upper()}[/{style}]",
-                finding.code,
-                loc,
-                finding.message,
+def _parse_export_specs(export_specs: tuple[str, ...]) -> list[tuple[OutputFormat, Path]]:
+    """Parse `FORMAT=PATH` export specifications and validate format names."""
+    parsed: list[tuple[OutputFormat, Path]] = []
+    valid_names = {f.value: f for f in OutputFormat}
+    for spec in export_specs:
+        if "=" not in spec:
+            raise click.BadParameter(
+                f"Expected FORMAT=PATH for --export, got {spec!r}.",
+                param_hint="'--export'",
             )
-        console.print(find_table)
-
-    status = "[green]PASS[/green]" if report.passed else "[red]FAIL[/red]"
-    console.print(
-        f"Result: {status} — "
-        f"{report.error_count} error(s), {report.warning_count} warning(s), "
-        f"{report.info_count} info"
-    )
+        fmt_raw, path_raw = spec.split("=", 1)
+        fmt_key = fmt_raw.strip().lower()
+        if fmt_key not in valid_names:
+            choices = ", ".join(valid_names)
+            raise click.BadParameter(
+                f"Unknown export format {fmt_raw!r}; choose from {choices}.",
+                param_hint="'--export'",
+            )
+        if not path_raw.strip():
+            raise click.BadParameter(
+                f"Missing output path in --export {spec!r}.",
+                param_hint="'--export'",
+            )
+        parsed.append((valid_names[fmt_key], Path(path_raw)))
+    return parsed
 
 
 @click.group()
@@ -97,6 +63,29 @@ def main() -> None:
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     default=None,
     help="Optional source HTML directory for silent-loss and token-savings checks.",
+)
+@click.option(
+    "-f",
+    "--format",
+    "output_format",
+    type=click.Choice([f.value for f in OutputFormat], case_sensitive=False),
+    default=OutputFormat.TERMINAL.value,
+    show_default=True,
+    help="Output format for the audit report.",
+)
+@click.option(
+    "-o",
+    "--output",
+    "output_path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Write the formatted --format output to this file instead of stdout.",
+)
+@click.option(
+    "--export",
+    "export_specs",
+    multiple=True,
+    help="Additional FORMAT=PATH export(s), e.g. --export sarif=report.sarif.",
 )
 @click.option(
     "--json-out",
@@ -125,20 +114,36 @@ def main() -> None:
 def audit(
     target_dir: Path,
     html_dir: Path | None,
+    output_format: str,
+    output_path: Path | None,
+    export_specs: tuple[str, ...],
     json_out: Path | None,
     strict: bool,
     only_md: bool,
     exclude_patterns: tuple[str, ...],
 ) -> None:
     """Run Layer 1 structural, link, and silent-loss audit on docbuild output."""
+    fmt = OutputFormat(output_format.lower())
+    exports = _parse_export_specs(export_specs)
+
     report = audit_directory(
         target_dir,
         html_dir=html_dir,
         only_md=only_md,
         exclude_patterns=exclude_patterns or None,
     )
-    console = Console()
-    _render_audit_report(report, console)
+
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(format_audit_report(report, fmt), encoding="utf-8")
+    elif fmt == OutputFormat.TERMINAL:
+        render_terminal_report(report, Console())
+    else:
+        click.echo(format_audit_report(report, fmt), nl=False)
+
+    for exp_fmt, exp_path in exports:
+        exp_path.parent.mkdir(parents=True, exist_ok=True)
+        exp_path.write_text(format_audit_report(report, exp_fmt), encoding="utf-8")
 
     if json_out is not None:
         json_out.parent.mkdir(parents=True, exist_ok=True)
@@ -198,12 +203,22 @@ def mcp(root: Path) -> None:
     default=None,
     help="Optional path to write the JSON benchmark report.",
 )
+@click.option(
+    "-f",
+    "--format",
+    "output_format",
+    type=click.Choice(["terminal", "json", "markdown", "csv"], case_sensitive=False),
+    default="terminal",
+    show_default=True,
+    help="Stdout format for the benchmark summary.",
+)
 def bench(
     target_dir: Path,
     tasks: Path,
     html_dir: Path | None,
     out: Path,
     json_out: Path | None,
+    output_format: str,
 ) -> None:
     """Run Layer 3 agentic navigation benchmark and generate HTML scorecard."""
     from docbuild_llms_eval.benchmark import (
@@ -220,19 +235,57 @@ def bench(
         json_out.parent.mkdir(parents=True, exist_ok=True)
         json_out.write_text(report.model_dump_json(indent=2), encoding="utf-8")
 
-    console = Console()
-    summary = Table(title=f"AI-Readiness Scorecard — {report.suite_name}")
-    summary.add_column("Metric")
-    summary.add_column("Value", justify="right")
-    summary.add_row("Grade", f"[bold]{report.grade}[/bold]")
-    summary.add_row("Composite Score", f"{report.score:.1f} / 100")
-    summary.add_row("Navigation Accuracy", f"{report.navigation_accuracy_pct:.1f}%")
-    summary.add_row("Avg Hops", f"{report.avg_hops:.2f}")
+    fmt = output_format.lower()
     sav = (
         f"{report.avg_token_savings_pct:.1f}%"
         if report.avg_token_savings_pct is not None
         else "n/a"
     )
-    summary.add_row("Avg Token Savings", sav)
-    summary.add_row("Scorecard HTML", str(out))
-    console.print(summary)
+    if fmt == "json":
+        click.echo(report.model_dump_json(indent=2))
+    elif fmt == "markdown":
+        lines = [
+            f"# AI-Readiness Scorecard — {report.suite_name}",
+            "",
+            "| Metric | Value |",
+            "| :--- | ---: |",
+            f"| Grade | **{report.grade}** |",
+            f"| Composite Score | {report.score:.1f} / 100 |",
+            f"| Navigation Accuracy | {report.navigation_accuracy_pct:.1f}% |",
+            f"| Avg Hops | {report.avg_hops:.2f} |",
+            f"| Avg Token Savings | {sav} |",
+            f"| Scorecard HTML | `{out}` |",
+            "",
+            "## Task Results",
+            "",
+            "| Task ID | Passed | Hops | Expected Doc | Selected Doc |",
+            "| :--- | :---: | ---: | :--- | :--- |",
+        ]
+        for tr in report.task_results:
+            sel = tr.selected_doc or "-"
+            lines.append(
+                f"| `{tr.task_id}` | {'PASS' if tr.passed else 'FAIL'} | {tr.hops} | "
+                f"`{tr.expected_doc}` | `{sel}` |"
+            )
+        click.echo("\n".join(lines))
+    elif fmt == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["task_id", "passed", "hops", "expected_doc", "selected_doc"])
+        for tr in report.task_results:
+            writer.writerow(
+                [tr.task_id, tr.passed, tr.hops, tr.expected_doc, tr.selected_doc or ""]
+            )
+        click.echo(buf.getvalue(), nl=False)
+    else:
+        console = Console()
+        summary = Table(title=f"AI-Readiness Scorecard — {report.suite_name}")
+        summary.add_column("Metric")
+        summary.add_column("Value", justify="right")
+        summary.add_row("Grade", f"[bold]{report.grade}[/bold]")
+        summary.add_row("Composite Score", f"{report.score:.1f} / 100")
+        summary.add_row("Navigation Accuracy", f"{report.navigation_accuracy_pct:.1f}%")
+        summary.add_row("Avg Hops", f"{report.avg_hops:.2f}")
+        summary.add_row("Avg Token Savings", sav)
+        summary.add_row("Scorecard HTML", str(out))
+        console.print(summary)

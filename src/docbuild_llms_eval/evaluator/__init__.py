@@ -6,6 +6,11 @@ from docbuild_llms_eval.evaluator.content_audit import (
     estimate_tokens,
     parse_frontmatter,
 )
+from docbuild_llms_eval.evaluator.formatters import (
+    OutputFormat,
+    format_audit_report,
+    render_terminal_report,
+)
 from docbuild_llms_eval.evaluator.index_audit import (
     audit_index,
     parse_llms_txt,
@@ -26,12 +31,15 @@ __all__ = [
     "FileAuditResult",
     "IndexAuditResult",
     "LlmsEntry",
+    "OutputFormat",
     "Severity",
     "audit_directory",
     "audit_index",
     "audit_markdown_file",
     "estimate_tokens",
+    "format_audit_report",
     "parse_frontmatter",
     "parse_llms_txt",
+    "render_terminal_report",
     "resolve_entry_path",
 ]
