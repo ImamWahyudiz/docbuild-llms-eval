@@ -83,6 +83,8 @@ Sample output (`uv run docbuild-eval audit tests/fixtures/docbook -f markdown`):
 | `rollback.md` | 77 | - | - | 0 |
 ```
 
+![Layer 1 audit catching defects on the broken fixture](docs/assets/audit-broken-fixture.png)
+
 ### Layer 2: `docbuild-eval mcp` (`docbuild-llms-mcp`)
 
 Start the read-only `FastMCP` server over a `docbuild` output tree:
@@ -92,6 +94,8 @@ uv run docbuild-eval mcp --root /path/to/target/docs
 # or via standalone entry point:
 uv run docbuild-llms-mcp --root /path/to/target/docs
 ```
+
+![docbuild-llms-mcp read-only FastMCP server](docs/assets/mcp-server.png)
 
 Exposed read-only MCP tools:
 - `list_deliverables` — list available deliverable directories and `llms.txt` locations.
@@ -131,6 +135,8 @@ The generated single-file HTML scorecard (`reports/scorecard.html`) includes:
 - **Navigation Benchmark Table:** Per-task results (`ID`, `Question`, `Expected`, `Selected`, `Hops`, `Status`).
 - **Audit Findings Table:** Severity-tagged structural, link-integrity, content-loss, and frontmatter findings.
 - **Token Savings by File Table:** Per-file HTML vs. Markdown token counts and savings percentages.
+
+![SLES 16.1 AI-Readiness HTML Scorecard](docs/assets/sles16-scorecard.png)
 
 ---
 

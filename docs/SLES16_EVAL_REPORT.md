@@ -44,6 +44,8 @@ docbuild-eval audit ~/Documents/docbuild/target/docs \
 
 The audit did not pass, with **75 errors, 30 warnings and 58 informational notes**. File coverage was 100%.
 
+![SLES 16.1 Layer 1 audit output](assets/sles16-audit-cli.png)
+
 ### Token savings per file
 
 | Deliverable | File | Markdown tokens | HTML tokens | Savings |
@@ -79,6 +81,8 @@ docbuild-eval bench ~/Documents/docbuild/target/docs \
 | sles-ansible-dir | SLES-ansible-roles/index.md | 1 | Pass |
 
 The overall score was 50.0 / 100 (grade F). This is because the duplicate URL errors reduce the audit part of the score to zero. Average token savings in the benchmark were 68.4% across all 12 files, including the license pages.
+
+![SLES 16.1 AI-Readiness HTML Scorecard](assets/sles16-scorecard.png)
 
 ## 5. Findings and Upstream Status
 
