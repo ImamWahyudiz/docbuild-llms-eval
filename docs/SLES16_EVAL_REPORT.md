@@ -105,6 +105,6 @@ A single clean build still produces 27 duplicate URLs and 4 H1 headers, so the u
 
 ## 7. Suggested Next Steps
 
-1. **Generate llms.txt entries per deliverable (#856).** This would avoid rescanning other deliverables' folders, overwriting their categories and adding duplicate headers or entries.
-2. **Skip or clean up supporting pages (#857).** License pages (about 20,400 Markdown tokens across the four deliverables) and redirect pages could be left out by default. Empty titles could also use a fallback.
+1. **Generate llms.txt entries per deliverable ([#856](https://github.com/openSUSE/docbuild/issues/856)).** This would avoid rescanning other deliverables' folders, overwriting their categories and adding duplicate headers or entries.
+2. **Skip or clean up supporting pages ([#857](https://github.com/openSUSE/docbuild/issues/857)).** License pages (about 20,400 Markdown tokens across the four deliverables) and redirect pages could be left out by default. Empty titles could also use a fallback.
 3. **Consider offering the audit tool to docbuild ([#800](https://github.com/openSUSE/docbuild/issues/800)).** It could serve as a quality check during builds. It does not depend on MCP or LLM libraries and supports several report formats.
