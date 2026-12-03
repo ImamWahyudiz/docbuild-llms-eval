@@ -2,18 +2,23 @@
 
 **AI-Readiness Evaluator & MCP Testbed for `docbuild` (`llms.txt`)** — an openSUSE Hack Week 26 project.
 
-`docbuild` generates clean Markdown files and `llms.txt` indexes from SUSE/openSUSE documentation HTML trees (DocBook/DAPS and Antora). This project measures whether those outputs are genuinely **AI-ready**: free of silent information loss, token-efficient, and navigable by real AI agents via MCP.
+`docbuild` turns SUSE and openSUSE documentation (DocBook/DAPS and Antora HTML) into Markdown files and `llms.txt` indexes. `docbuild-llms-eval` checks whether that output is genuinely ready for AI agents: complete without silent content loss, token-efficient, and easy to navigate.
+
+> [!IMPORTANT]
+> **Featured Report:** Read the **[SLES 16.1 LLM Output Evaluation Report](docs/SLES16_EVAL_REPORT.md)** (`openSUSE/docbuild` `0.32.0` at `52df7b727`).
+> - **64.1%–92.0% token savings** on the 8 non-license files (`81.9%` average; `68.4%` across all 12 files), **0 content losses**, and **100% 1-hop navigation**.
+> - **Upstream bugs surfaced:** [`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856) (duplicate `llms.txt` entries/headers across deliverables) and [`openSUSE/docbuild#857`](https://github.com/openSUSE/docbuild/issues/857) (empty `rh-*.md` titles and default indexing of license/redirect pages).
 
 ---
 
-## Architecture (3 Layers)
+## How It Works (3 Layers)
 
 1. **`src/docbuild_llms_eval/evaluator/` (Layer 1 — Upstreamable):**
-   Pure Python + `docbuild`-compatible libraries (`justhtml`, `pydantic`, `pyyaml`, `rich`, `click`) with zero MCP/LLM dependencies. Audits `llms.txt` structure, link integrity, HTML→MD silent loss (code blocks, admonitions, tables, headings, main-page TOCs), leaked placeholders, and token savings. Designed to be upstreamed cleanly to `openSUSE/docbuild` (epic `#800`).
-2. **`src/docbuild_llms_eval/mcp_server/` (Layer 2 — Mini MCP Server):**
-   Read-only `FastMCP` server (`docbuild-llms-mcp`) exposing generated `llms.txt` and `.md` deliverables to AI clients with `Path.resolve()` root-containment enforcement.
-3. **`src/docbuild_llms_eval/benchmark/` (Layer 3 — Agentic Navigation Eval & Scorecard):**
-   Tests whether an AI agent can locate the right doc page from `llms.txt` in ≤ 2 hops (with inflection-normalized, IDF-weighted Hop 1 matching + Hop 2 MCP search fallback) and outputs a single-file HTML AI-Readiness Scorecard.
+   Pure Python using `docbuild`-compatible libraries (`justhtml`, `pydantic`, `pyyaml`, `rich`, `click`) with zero MCP or LLM SDK dependencies. Checks `llms.txt` structure, link integrity, HTML-to-Markdown content loss (code blocks, admonitions, tables, headings, main-page tables of contents), leaked placeholders, and token savings. Designed to be upstreamed cleanly to `openSUSE/docbuild` ([`#800`](https://github.com/openSUSE/docbuild/issues/800)).
+2. **`src/docbuild_llms_eval/mcp_server/` (Layer 2 — Read-Only MCP Server):**
+   Read-only `FastMCP` server (`docbuild-llms-mcp`) exposing generated `llms.txt` indexes and `.md` files to AI clients with `Path.resolve()` root-directory containment.
+3. **`src/docbuild_llms_eval/benchmark/` (Layer 3 — Navigation Benchmark & Scorecard):**
+   Tests whether an agent can find the right page from `llms.txt` in at most 2 hops (word-form normalization and IDF-weighted first-hop matching, with MCP search fallback) and renders a single-file HTML AI-Readiness Scorecard.
 
 ---
 
@@ -37,7 +42,7 @@ uv run ruff check && uv run ruff format --check
 
 ### Layer 1: `docbuild-eval audit`
 
-Run structural, link-integrity, silent-loss, and token-efficiency checks on a `docbuild` output directory:
+Run structural, link-integrity, content-loss, and token-savings checks on a `docbuild` output directory:
 
 ```bash
 # Rich terminal report (default)
@@ -124,28 +129,28 @@ Supported `-f/--format` values for `bench`: `terminal`, `json`, `markdown`, `csv
 The generated single-file HTML scorecard (`reports/scorecard.html`) includes:
 - **KPI Summary Cards:** Composite AI-Readiness Grade (`A`–`F`), Composite Score (`0–100`), Navigation Accuracy, Average Hops, Average Token Savings, and Audit Errors / Warnings.
 - **Navigation Benchmark Table:** Per-task results (`ID`, `Question`, `Expected`, `Selected`, `Hops`, `Status`).
-- **Audit Findings Table:** Severity-tagged structural, link-integrity, silent-loss, and frontmatter findings.
+- **Audit Findings Table:** Severity-tagged structural, link-integrity, content-loss, and frontmatter findings.
 - **Token Savings by File Table:** Per-file HTML vs. Markdown token counts and savings percentages.
 
 ---
 
-## Real-World SLES 16.1 Evaluation Highlights
+## SLES 16.1 Evaluation Highlights
 
-Running `docbuild-eval` against a full 4-deliverable `openSUSE/docbuild` `0.32.0` (`52df7b727`) SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-os-identification`, `DC-SLES-klp`, `DC-SLES-ansible-roles`) demonstrated:
+Testing a full 4-deliverable `openSUSE/docbuild` `0.32.0` (`52df7b727`) SLES 16.1 build (`DC-SLE-comparison`, `DC-SLE-os-identification`, `DC-SLES-klp`, `DC-SLES-ansible-roles`) showed:
 
-- **Conversion quality:** `100.0%` HTML→MD coverage (`12` Markdown files), `64.1%`–`92.0%` token savings (`81.9%` avg across 8 non-license files; `68.4%` avg all 12 files), `0` silent-loss errors, `0` `SILENT_LOSS_MAIN_TOC` findings (PR `#842`), `0` `MD_RAW_CATEGORY_ID` findings (PR `#855` resolved raw `cat.*` IDs), and `0` missing `<link rel="alternate">` tags.
-- **Navigation accuracy:** `100.0%` (`1.00` avg hops) across the SLES 16.1 task suite.
-- **Upstream `docbuild` bugs surfaced and filed:**
-  - [`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856) — Multi-deliverable `build run` rescans the shared `html/` tree per deliverable, appending duplicate `llms.txt` entries/headers (`87` entries for `12` unique URLs, `75` duplicate URL errors, `8` H1 headers).
-  - [`openSUSE/docbuild#857`](https://github.com/openSUSE/docbuild/issues/857) — `rh-*.html` pages render with malformed `[| <Product>]` titles in `llms.txt`, and `rh-*.md` / `doc-gfdl-license.md` are indexed by default.
+- **Conversion quality:** `100.0%` HTML-to-Markdown coverage (`12` Markdown files), `64.1%`–`92.0%` token savings on the 8 non-license files (`81.9%` average; `68.4%` across all 12 files), `0` lost code blocks, tables, admonitions, headings, or main-page tables of contents (PR `#842`), `0` raw category IDs (PR `#855`), and `0` missing alternate or index link tags.
+- **Navigation accuracy:** `100.0%` (`1.00` average hops) across all 3 SLES 16.1 benchmark tasks.
+- **Upstream `docbuild` issues filed:**
+  - [`openSUSE/docbuild#856`](https://github.com/openSUSE/docbuild/issues/856) — Multi-deliverable `build run` rescans the shared `html/` tree per deliverable and appends repeated headers and entries to `llms.txt` (`87` entries for `12` unique URLs, `75` duplicate URL errors, `8` H1 headers).
+  - [`openSUSE/docbuild#857`](https://github.com/openSUSE/docbuild/issues/857) — Redirect pages (`rh-*.html`) render with empty titles before `|` in `llms.txt`, and license/redirect pages are indexed by default.
 
-See the full write-up in [SLES 16.1 Evaluation Report](docs/SLES16_EVAL_REPORT.md).
+**[Read the full SLES 16.1 Evaluation Report →](docs/SLES16_EVAL_REPORT.md)**
 
 ---
 
-## Project Docs
+## Documentation
 
-- [SLES 16.1 Evaluation Report](docs/SLES16_EVAL_REPORT.md)
-- [Upstream `docbuild` PR & Epic #800 Research](docs/DOCBUILD_PR_RESEARCH.md)
-- [Contributor Guide](CONTRIBUTING.md)
-- [Agent & Contributor Guide](AGENTS.md)
+- **[SLES 16.1 LLM Output Evaluation Report](docs/SLES16_EVAL_REPORT.md)** — Full results, per-file token savings, and upstream findings
+- [Upstream `docbuild` PR & Epic #800 Research](docs/DOCBUILD_PR_RESEARCH.md) — Alignment with `docbuild` PRs and open `#800` sub-issues
+- [Contributor Guide](CONTRIBUTING.md) — Local setup, tests, and PR guidelines
+- [Agent & Contributor Guide](AGENTS.md) — Architecture boundaries and repo conventions
